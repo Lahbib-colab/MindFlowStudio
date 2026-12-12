@@ -1,0 +1,32 @@
+/* ═══ Suivi / Roadmap — modèle de données (optionnel : map.tasks, absent = aucune tâche) ═══ */
+var TK_STATUS = [
+  { k: 'todo', label: 'À faire', color: '#5b6cf0', bar: '#5b6cf0' },
+  { k: 'doing', label: 'En cours', color: '#f2a33a', bar: '#f2a33a' },
+  { k: 'next', label: 'Prêt / Prochaine MAJ', color: '#8b5cf0', bar: 'linear-gradient(180deg,#9a5cf0,#22b8cf)' },
+  { k: 'done', label: 'Terminé', color: '#2fb67c', bar: '#2fb67c' }
+];
+var TK_CATS = [
+  { k: 'ui', label: 'UI', color: '#3d9bf0' }, { k: 'engine', label: 'Moteur', color: '#7a6cf0' }, { k: 'fix', label: 'Fix', color: '#ee5566' },
+  { k: 'feature', label: 'Feature', color: '#2fb67c' }, { k: 'perf', label: 'Perf', color: '#e8963a' }
+];
+var TK_PRIO = [
+  { k: 'low', label: 'Basse', color: '#8a95a6' }, { k: 'mid', label: 'Moyenne', color: '#3d9bf0' },
+  { k: 'high', label: 'Haute', color: '#f2a33a' }, { k: 'crit', label: 'Critique', color: '#ee4458' }
+];
+function tkKey(list, k, def) { return list.some(function (x) { return x.k === k; }) ? k : def; }
+function tkFind(list, k) { for (var i = 0; i < list.length; i++) if (list[i].k === k) return list[i]; return list[0]; }
+/* Valide et normalise une liste de tâches (toute donnée invalide est corrigée ou ignorée, jamais d'erreur) */
+function cleanTasks(a) {
+  if (!Array.isArray(a)) return [];
+  var out = [], seen = {};
+  a.slice(0, 5000).forEach(function (t, i) {
+    if (!t || typeof t !== 'object') return;
+    var id = (typeof t.id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(t.id)) ? t.id : 't' + uid() + i;
+    if (seen[id]) return; seen[id] = 1;
+    var st = tkKey(TK_STATUS, t.st, 'todo');
+    out.push({ id: id, t: String(t.t == null ? '' : t.t).slice(0, 300), nt: typeof t.nt === 'string' ? t.nt.slice(0, 1000) : '',
+      st: st, pc: isFinite(t.pc) && t.pc !== null && t.pc !== '' ? Math.max(0, Math.min(100, Math.round(+t.pc))) : ((st === 'done' || st === 'next') ? 100 : 0), cat: t.cat ? tkKey(TK_CATS, t.cat, '') : '', pr: tkKey(TK_PRIO, t.pr, 'mid'),
+      ver: typeof t.ver === 'string' ? t.ver.slice(0, 20) : '', nid: (typeof t.nid === 'string' && t.nid) ? t.nid.slice(0, 60) : null, o: isFinite(t.o) ? +t.o : i }); if (typeof t.cs === 'string' && /^\d{1,5}\/\d{1,5}$/.test(t.cs)) out[out.length - 1].cs = t.cs; if (t.ow) out[out.length - 1].ow = 1;
+  });
+  return out;
+}

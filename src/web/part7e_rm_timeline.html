@@ -1,0 +1,48 @@
+/* ═══ Suivi — sous-vue Chronologie / Jalons ═══ */
+function rmVerKey(v) { return String(v).replace(/\d+/g, function (d) { return ('00000' + d).slice(-6); }); }
+function rmTlRow(m, t) {
+  var r = h('div', 'rm-tr' + (t.st === 'done' ? ' done' : '')); r.dataset.tid = t.id;
+  r.appendChild(rmStatusPill(t, tkFind(TK_STATUS, t.st))); r.appendChild(h('div', 'rm-trt', t.t)); r.appendChild(rmPrioPill(t));
+  var vi = h('input', 'rm-ver'); vi.value = t.ver; vi.setAttribute('value', t.ver); vi.placeholder = 'Version'; vi.maxLength = 20; vi.dataset.fk = 'v:' + t.id; vi.spellcheck = false;
+  vi.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') vi.blur(); else if (e.key === 'Escape') { vi.value = t.ver; vi.blur(); } });
+  vi.addEventListener('change', function () { t.ver = vi.value.trim().slice(0, 20); rmCommit(true); }); r.appendChild(vi);
+  var lc = h('div'), n = t.nid && m.nodes[t.nid];
+  if (n) { lc.appendChild(rmLinkBtn(m, t)); }
+  else if (t.nid) { var dk = h('button', 'rm-link dead'); dk.title = 'Le nœud lié n’existe plus : cliquer pour délier'; dk.appendChild(h('span', '', 'nœud supprimé')); dk.addEventListener('click', function () { t.nid = null; rmCommit(true); }); lc.appendChild(dk); }
+  else lc.appendChild(h('span', 'rm-none', '—'));
+  r.appendChild(lc);
+  var dl = h('button', 'rm-del'); dl.title = 'Supprimer la tâche'; dl.appendChild(icon('trash')); dl.addEventListener('click', function () { rmDelTask(t); rmCommit(true); }); r.appendChild(dl);
+  r.addEventListener('click', function (e) {
+    if (e.target.closest('button,input')) return; rmFlush();
+    var it = [{ label: 'Statut', header: true }].concat(TK_STATUS.map(function (s) { return { label: s.label, dot: s.color, checked: t.st === s.k, fn: function () { rmSetStatus(t, s.k); } }; }));
+    it.push({ sep: true }, { label: 'Priorité', header: true }); TK_PRIO.forEach(function (p) { it.push({ label: p.label, dot: p.color, checked: t.pr === p.k, fn: function () { t.pr = p.k; rmCommit(true); } }); });
+    it.push({ sep: true }, { label: 'Changer la version…', fn: function () { vi.focus(); vi.select(); } }); if (n) it.push({ label: 'Ouvrir le nœud', fn: function () { rmGoNode(t.nid); } });
+    openMenu(it, e.clientX, e.clientY);
+  });
+  return r;
+}
+function rmTimeline(m, all, vis, anim, intro) {
+  var wrap = h('div', ''), bar = h('div', 'rm-tlbar'), sg = h('div', 'seg'); bar.appendChild(h('span', '', 'Regrouper par'));
+  [['ver', 'Version cible'], ['st', 'Statut']].forEach(function (o) {
+    var b = h('button', RM.tg === o[0] ? 'on' : '', o[1]); b.style.padding = '0 12px'; b.addEventListener('click', function () { if (RM.tg === o[0]) return; RM.tg = o[0]; lib.prefs.rmTg = o[0]; persistSoon(); RM.intro = true; rmRender(); }); sg.appendChild(b);
+  }); bar.appendChild(sg); wrap.appendChild(bar);
+  var shown = vis.filter(function (t) { return !(RM.hide && t.st === 'done'); }), groups = [];
+  if (RM.tg === 'st') TK_STATUS.forEach(function (s) { groups.push({ k: s.k, label: s.label, color: s.color, f: function (t) { return t.st === s.k; } }); });
+  else {
+    var vs = {}; all.forEach(function (t) { vs[t.ver || ''] = 1; });
+    Object.keys(vs).sort(function (a, b) { return a === '' ? 1 : b === '' ? -1 : rmVerKey(a) < rmVerKey(b) ? -1 : 1; }).forEach(function (v) { groups.push({ k: 'v' + v, label: v || 'Sans version', color: v ? '#5b6cf0' : '#8a94a6', f: function (t) { return (t.ver || '') === v; } }); });
+  }
+  var tl = h('div', 'rm-tl'), cnt = 0;
+  groups.forEach(function (g) {
+    var items = shown.filter(g.f).sort(function (a, b) { return a.o - b.o; }); if (!items.length) return; cnt++;
+    var ga = all.filter(g.f), dn = ga.filter(function (t) { return t.st === 'done'; }).length, pct = Math.round(100 * dn / ga.length), full = pct === 100;
+    var ms = h('div', 'rm-ms' + (full ? ' complete' : '') + (intro && anim ? ' rm-enter' : '')), msd = h('div', 'rm-msd'), mc = h('div', 'rm-msc'), hd = h('div', 'rm-msh');
+    ms.style.setProperty('--c', full ? '#2fb67c' : g.color); if (full) msd.appendChild(icon('check')); ms.appendChild(msd);
+    hd.appendChild(h('h3', '', g.label)); hd.appendChild(h('small', '', dn + ' / ' + ga.length + ' terminée' + (dn > 1 ? 's' : '')));
+    var pp = h('div', 'rm-msp'), tr = h('div', 'rm-track'), f = h('div', 'rm-fill'), pv = h('b'), key = 'tl' + g.k, from = intro ? 0 : (RM.prevCnt[key] != null ? RM.prevCnt[key] : 0);
+    f.style.background = full ? '#2fb67c' : 'linear-gradient(90deg,#5b6cf0,#22b8cf)'; tr.appendChild(f); pp.appendChild(tr); pp.appendChild(pv); rmGrow(f, from, pct, anim); rmCount(pv, from, pct, '%', anim); RM.nextCnt[key] = pct; hd.appendChild(pp); mc.appendChild(hd);
+    items.forEach(function (t) { mc.appendChild(rmTlRow(m, t)); }); ms.appendChild(mc); tl.appendChild(ms);
+  });
+  if (!cnt) tl.appendChild(h('div', 'rm-empty', all.length ? 'Aucune tâche ne correspond aux filtres.' : 'Aucune tâche pour l’instant : ajoutez-en depuis le Tableau ou le Kanban.'));
+  wrap.appendChild(tl); return wrap;
+}

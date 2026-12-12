@@ -1,0 +1,39 @@
+/* ═══ Suivi — sous-vue Kanban ═══ */
+function rmCard(m, t, anim, intro) {
+  var st = tkFind(TK_STATUS, t.st), c = h('div', 'rm-kc' + (t.st === 'done' ? ' done' : '')); c.dataset.tid = t.id;
+  var ttl = h('div', 'rm-kt', t.t); ttl.title = 'Double-clic pour renommer';
+  ttl.addEventListener('dblclick', function () {
+    var ti = h('input', 'rm-kti'), fin = false; ti.value = t.t; ti.maxLength = 300; ti.spellcheck = false; c.replaceChild(ti, ttl); ti.focus(); ti.select();
+    var end = function (ok) { if (fin) return; fin = true; var v = ti.value.trim().slice(0, 300); if (ok && v && v !== t.t) { rmRename(t, v); rmCommit(true); } else if (ti.parentNode) c.replaceChild(ttl, ti); };
+    ti.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') end(true); else if (e.key === 'Escape') end(false); }); ti.addEventListener('blur', function () { end(true); });
+  });
+  c.appendChild(ttl);
+  var mt = h('div', 'rm-km'), cat = t.cat ? tkFind(TK_CATS, t.cat) : null;
+  if (cat) mt.appendChild(rmPill(cat.label, cat.color, function () { return TK_CATS.map(function (x) { return { label: x.label, dot: x.color, checked: t.cat === x.k, fn: function () { t.cat = x.k; rmCommit(true); } }; }).concat([{ sep: true }, { label: 'Aucune', fn: function () { t.cat = ''; rmCommit(true); } }]); }));
+  mt.appendChild(rmPrioPill(t)); if (t.ver) mt.appendChild(h('span', 'rm-vchip', t.ver)); c.appendChild(mt);
+  var kf = h('div', 'rm-kf'), tr = h('div', 'rm-track'), f = h('div', 'rm-fill'), pv = h('span', 'pcv'), from = intro ? 0 : (RM.prev[t.id] != null ? RM.prev[t.id] : 0);
+  f.style.background = rmFillBg(st); tr.appendChild(f); kf.appendChild(tr); kf.appendChild(pv); rmGrow(f, from, t.pc, anim); rmCount(pv, from, t.pc, '%', anim); c.appendChild(kf);
+  var kl = h('div', 'rm-kl'), n = t.nid && m.nodes[t.nid];
+  if (n) { kl.appendChild(rmLinkBtn(m, t)); }
+  else if (t.nid) { var dk = h('button', 'rm-link dead'); dk.title = 'Le nœud lié n’existe plus : cliquer pour délier'; dk.appendChild(h('span', '', 'nœud supprimé')); dk.addEventListener('click', function () { t.nid = null; rmCommit(true); }); kl.appendChild(dk); }
+  if (t.nt) { var nt = h('span', 'rm-knote'); nt.title = t.nt; nt.appendChild(icon('pencil')); kl.appendChild(nt); }
+  if (kl.firstChild) c.appendChild(kl);
+  var dl = h('button', 'rm-del'); dl.title = 'Supprimer la carte'; dl.appendChild(icon('trash')); dl.addEventListener('click', function () { rmDelTask(t); rmCommit(true); }); c.appendChild(dl);
+  rmDragInit(c, t, function (tg) { return !(tg.closest && tg.closest('button,input')); });
+  return c;
+}
+function rmKanban(m, all, vis, anim, intro) {
+  var wrap = h('div', 'rm-kb');
+  TK_STATUS.forEach(function (st) {
+    if (RM.hide && st.k === 'done') return;
+    var items = vis.filter(function (t) { return t.st === st.k; }).sort(function (a, b) { return a.o - b.o; }), total = all.filter(function (t) { return t.st === st.k; }).length;
+    var col = h('div', 'rm-col' + (intro && anim ? ' rm-enter' : '')); col.dataset.drop = st.k; col.style.setProperty('--c', st.color);
+    var hd = h('div', 'rm-ch'); hd.appendChild(h('span', 'dot')); hd.appendChild(h('b', '', st.label)); hd.appendChild(h('span', 'rm-gcount', items.length === total ? String(total) : items.length + ' / ' + total)); col.appendChild(hd);
+    var list = h('div', 'rm-kcards'); items.forEach(function (t) { list.appendChild(rmCard(m, t, anim, intro)); });
+    if (!items.length) list.appendChild(h('div', 'rm-kempty', total ? 'Aucune carte ne correspond.' : 'Déposez une carte ici')); col.appendChild(list);
+    var ad = h('div', 'rm-kadd'), ai = h('input'); ad.appendChild(icon('plus2')); ai.placeholder = 'Nouvelle carte'; ai.dataset.fk = 'add:' + st.k; ai.spellcheck = false; ai.autocomplete = 'off';
+    ai.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter' && ai.value.trim()) { e.preventDefault(); rmAdd(st.k, ai.value); } else if (e.key === 'Escape') { ai.value = ''; ai.blur(); } });
+    ad.appendChild(ai); col.appendChild(ad); wrap.appendChild(col);
+  });
+  return wrap;
+}

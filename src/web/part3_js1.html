@@ -1,0 +1,106 @@
+<script>
+(function () {
+'use strict';
+/* ═══ Utilitaires ═══ */
+function $(id) { return document.getElementById(id); }
+function h(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function r1(v) { return Math.round(v * 10) / 10; }
+function icon(name) {
+  var NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), u = document.createElementNS(NS, 'use');
+  s.setAttribute('class', 'ic'); u.setAttribute('href', '#i-' + name); s.appendChild(u); return s;
+}
+function isHex(c) { return typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c); }
+function rgb(c) { var n = parseInt(c.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+function hex(r, g, b) { return '#' + [r, g, b].map(function (v) { return Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0'); }).join(''); }
+function mix(a, b, t) { var A = rgb(a), B = rgb(b); return hex(A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t); }
+function rgba(c, a) { var A = rgb(c); return 'rgba(' + A[0] + ',' + A[1] + ',' + A[2] + ',' + a + ')'; }
+function lum(c) { var v = rgb(c).map(function (x) { x /= 255; return x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4); }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; }
+function readable(bg) { return lum(bg) > .4 ? '#1d1d1f' : '#ffffff'; }
+function slug(s) { return String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'carte-mentale'; }
+
+/* ═══ Pont natif (AppKit) ou navigateur ═══ */
+var NATIVE = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.mf);
+var STORE_KEY = 'mindflow_studio_v2';
+function post(m) { try { window.webkit.messageHandlers.mf.postMessage(m); } catch (e) {} }
+var Platform = {
+  load: function () {
+    if (typeof window.__MF_BOOT__ === 'string' && window.__MF_BOOT__) return window.__MF_BOOT__;
+    if (!NATIVE) { try { return localStorage.getItem(STORE_KEY); } catch (e) {} }
+    return null;
+  },
+  save: function (json) { if (NATIVE) post({ type: 'save', json: json }); else { try { localStorage.setItem(STORE_KEY, json); } catch (e) {} } },
+  saveFile: function (f) {
+    if (NATIVE) { post({ type: 'exportFile', name: f.name, kind: f.kind, text: f.text || null, base64: f.base64 || null }); return; }
+    var blob;
+    if (f.base64) { var bin = atob(f.base64), arr = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i); blob = new Blob([arr], { type: f.mime }); }
+    else blob = new Blob([f.text], { type: f.mime + ';charset=utf-8' });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+  },
+  openFile: function () { if (NATIVE) post({ type: 'openFile' }); else $('file').click(); },
+  win: function (o) { if (NATIVE) { o.type = 'window'; post(o); } else if (o.title) document.title = o.title + ' — MindFlow Studio'; }
+};
+
+/* ═══ Thèmes, polices ═══ */
+var THEMES = {
+  paper: { label: 'Clair', dark: false, bg: '#f5f5f7', surface: '#ffffff', ink: '#1d1d1f', palette: ['#5e5ce6', '#d6457a', '#1f9d73', '#d98310', '#2487c9', '#9552cf'] },
+  midnight: { label: 'Sombre', dark: true, bg: '#1c1c1e', surface: '#2c2c2e', ink: '#f5f5f7', palette: ['#7d7aff', '#ff6f9f', '#46d39a', '#ffb340', '#5ac0fa', '#c38cff'] },
+  ocean: { label: 'Océan', dark: true, bg: '#0d1a23', surface: '#15283a', ink: '#e8f2f9', palette: ['#4cb4f0', '#2ec4b6', '#7da2ff', '#5bd6a4', '#8cc8ff', '#b79cff'] },
+  sage: { label: 'Sauge', dark: false, bg: '#f1f3ec', surface: '#ffffff', ink: '#222b20', palette: ['#4f8a63', '#c2704a', '#4f86b0', '#b39a2e', '#a05a78', '#6e74b5'] }
+};
+var FONTS = {
+  system: { label: 'Système', css: '-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif' },
+  serif: { label: 'Serif', css: 'ui-serif,"New York",Georgia,"Times New Roman",serif' },
+  mono: { label: 'Monospace', css: 'ui-monospace,"SF Mono",Menlo,Consolas,monospace' },
+  rounded: { label: 'Arrondie', css: 'ui-rounded,"SF Pro Rounded","Avenir Next","Trebuchet MS",sans-serif' },
+  condensed: { label: 'Condensée', css: '"Avenir Next Condensed","Arial Narrow","Helvetica Neue",sans-serif' }
+};
+/* ═══ Icônes flat (grille 24×24, formes pleines, couleur personnalisable) ═══ */
+function _f(n) { return Math.round(n * 100) / 100; }
+function pC(cx, cy, r) { return 'M' + _f(cx - r) + ' ' + cy + 'a' + r + ' ' + r + ' 0 1 0 ' + _f(2 * r) + ' 0a' + r + ' ' + r + ' 0 1 0 ' + _f(-2 * r) + ' 0z'; }
+function pR(x, y, w, hh, r) { r = Math.min(r, w / 2, hh / 2); return 'M' + _f(x + r) + ' ' + y + 'h' + _f(w - 2 * r) + 'a' + r + ' ' + r + ' 0 0 1 ' + r + ' ' + r + 'v' + _f(hh - 2 * r) + 'a' + r + ' ' + r + ' 0 0 1 ' + (-r) + ' ' + r + 'h' + _f(-(w - 2 * r)) + 'a' + r + ' ' + r + ' 0 0 1 ' + (-r) + ' ' + (-r) + 'v' + _f(-(hh - 2 * r)) + 'a' + r + ' ' + r + ' 0 0 1 ' + r + ' ' + (-r) + 'z'; }
+function pP(pts) { return 'M' + pts.map(function (p) { return _f(p[0]) + ' ' + _f(p[1]); }).join('L') + 'z'; }
+function pStar(cx, cy, ro, ri, n) { var p = []; for (var i = 0; i < n * 2; i++) { var a = -Math.PI / 2 + i * Math.PI / n, r = i % 2 ? ri : ro; p.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); } return pP(p); }
+function pGear(cx, cy, ro, ri, n) { var p = [], st = 2 * Math.PI / n; for (var i = 0; i < n; i++) { var a = -Math.PI / 2 + i * st; [[-.3, ri], [-.17, ro], [.17, ro], [.3, ri]].forEach(function (q) { p.push([cx + q[1] * Math.cos(a + q[0] * st), cy + q[1] * Math.sin(a + q[0] * st)]); }); } return pP(p); }
+function pL(x1, y1, x2, y2, w) { var dx = x2 - x1, dy = y2 - y1, l = Math.sqrt(dx * dx + dy * dy), nx = -dy / l * w / 2, ny = dx / l * w / 2; return pP([[x1 + nx, y1 + ny], [x2 + nx, y2 + ny], [x2 - nx, y2 - ny], [x1 - nx, y1 - ny]]); }
+/* '!' en tête = remplissage even-odd (trous) ; sinon chaque chemin est rempli seul */
+var ICON_DEFS = [
+  ['bulb', 'Idée', '💡', ['M12 2.2a7 7 0 0 0-4.2 12.6c.8.6 1.2 1.3 1.2 2.2v.5h6V17c0-.9.4-1.6 1.2-2.2A7 7 0 0 0 12 2.2z', pR(9, 18.4, 6, 1.9, .95), pR(10, 21.2, 4, 1.4, .7)]],
+  ['target', 'Objectif', '🎯', ['!' + pC(12, 12, 10) + pC(12, 12, 7.4) + pC(12, 12, 4.6)]],
+  ['check', 'Validé', '✅', ['!' + pC(12, 12, 10) + pP([[6.5, 12.3], [8.3, 10.5], [10.6, 12.8], [15.7, 7.7], [17.5, 9.5], [10.6, 16.4]])]],
+  ['warning', 'Attention', '⚠️', ['!' + pP([[12, 2.4], [22.6, 20.8], [1.4, 20.8]]) + pR(10.8, 8.6, 2.4, 6.4, 1.2) + pC(12, 18, 1.4)]],
+  ['flame', 'Urgent', '🔥', ['!M12 2.2C12 2.2 5.5 8 5.5 14.3a6.5 6.5 0 0 0 13 0C18.5 8 12 2.2 12 2.2zM12 20a3.3 3.3 0 0 0 3.3-3.3c0-2.3-2-3.8-3.3-5.7-1.3 1.9-3.3 3.4-3.3 5.7A3.3 3.3 0 0 0 12 20z']],
+  ['pin', 'Lieu', '📌', ['!M12 22s-7-6.7-7-12.2a7 7 0 0 1 14 0C19 15.3 12 22 12 22z' + pC(12, 9.8, 2.6)]],
+  ['rocket', 'Lancement', '🚀', ['!M12 2c3.2 2.4 4.6 5.6 4.6 9.2v4.6H7.4v-4.6C7.4 7.6 8.8 4.4 12 2z' + pC(12, 9, 2.2), 'M7.4 11.6L4 15.4v3.6l3.4-1.6z', 'M16.6 11.6L20 15.4v3.6l-3.4-1.6z', 'M10 17.4h4L12 22z']],
+  ['star', 'Favori', '⭐', [pStar(12, 12.6, 10, 4.4, 5)]],
+  ['heart', 'J’aime', '❤️', ['M12 21.2s-8.6-5.4-8.6-11.4A4.7 4.7 0 0 1 12 7.2a4.7 4.7 0 0 1 8.6 2.6c0 6-8.6 11.4-8.6 11.4z']],
+  ['flag', 'Jalon', '🚩', [pR(4.5, 2.5, 2.2, 19.5, 1.1), 'M6.7 4.2h12.3l-2.9 4.3 2.9 4.3H6.7z']],
+  ['clock', 'Temps', '⏰', ['!' + pC(12, 12, 10) + pP([[10.8, 6], [13.2, 6], [13.2, 11.3], [16.6, 13.3], [15.4, 15.3], [10.8, 12.6]])]],
+  ['calendar', 'Agenda', '📅', ['!' + pR(3, 4.5, 18, 17, 3.4) + pR(3, 8.4, 18, 1.8, 0) + pR(6.5, 12, 3, 3, .8) + pR(10.5, 12, 3, 3, .8) + pR(14.5, 12, 3, 3, .8) + pR(6.5, 16, 3, 3, .8) + pR(10.5, 16, 3, 3, .8), pR(7, 2, 2.2, 5, 1.1), pR(14.8, 2, 2.2, 5, 1.1)]],
+  ['mail', 'Message', '📧', ['!' + pR(2.5, 5, 19, 14, 3.2) + pP([[4.6, 8.2], [6, 6.6], [12, 11.2], [18, 6.6], [19.4, 8.2], [12, 14]])]],
+  ['chat', 'Discussion', '💬', ['!' + pR(2.5, 3.5, 19, 14.5, 4.2) + pC(8, 10.8, 1.4) + pC(12, 10.8, 1.4) + pC(16, 10.8, 1.4), 'M6.5 17.5v4.2l4.8-4.2z']],
+  ['user', 'Personne', '👤', [pC(12, 7.4, 4.4), 'M3.6 21.2c0-4.6 3.6-7.4 8.4-7.4s8.4 2.8 8.4 7.4z']],
+  ['home', 'Maison', '🏠', [pP([[12, 2.6], [2.4, 11.2], [5.2, 11.2], [5.2, 20.8], [10, 20.8], [10, 14.6], [14, 14.6], [14, 20.8], [18.8, 20.8], [18.8, 11.2], [21.6, 11.2]])]],
+  ['gear', 'Réglages', '⚙️', ['!' + pGear(12, 12, 10.3, 7.8, 8) + pC(12, 12, 3.4)]],
+  ['code', 'Code', '💻', ['M8.7 6.3l1.4 1.4L5.8 12l4.3 4.3-1.4 1.4L3 12z', 'M15.3 6.3L21 12l-5.7 5.7-1.4-1.4 4.3-4.3-4.3-4.3z', 'M13.4 4.4l1.9.5-4.7 14.7-1.9-.5z']],
+  ['wallet', 'Budget', '💰', ['!' + pR(2.5, 5, 19, 15, 3.5) + pR(13.5, 10.8, 8, 5.4, 2.7) + pC(16.9, 13.5, 1.3)]],
+  ['chart', 'Statistiques', '📊', [pR(3.5, 12, 4.6, 9, 1.3), pR(9.7, 4, 4.6, 17, 1.3), pR(15.9, 8.5, 4.6, 12.5, 1.3)]],
+  ['lock', 'Sécurité', '🔒', ['!' + pR(4.5, 10.5, 15, 11.5, 3.2) + pC(12, 15.4, 2), 'M7.6 10.5V7.8a4.4 4.4 0 0 1 8.8 0v2.7h-2.2V7.8a2.2 2.2 0 0 0-4.4 0v2.7z']],
+  ['music', 'Musique', '🎵', [pR(11.4, 3, 2.2, 14, 0), pC(9, 17.6, 3.4), pP([[13.6, 3], [19.6, 5.2], [19.6, 9.4], [13.6, 7.2]])]],
+  ['book', 'Livre', '📚', ['M2.8 5.2c3.2-.9 6.2-.6 8.4 1.2v14c-2.2-1.6-5.2-1.9-8.4-1z', 'M21.2 5.2c-3.2-.9-6.2-.6-8.4 1.2v14c2.2-1.6 5.2-1.9 8.4-1z']],
+  ['bolt', 'Énergie', '⚡', [pP([[14, 2], [5, 13.2], [11, 13.2], [10, 22], [19, 10.4], [13, 10.4]])]],
+  ['cloud', 'Cloud', '☁️', ['M7 19a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.5 1.4A3.8 3.8 0 0 1 17.5 19z']],
+  ['bookmark', 'Signet', '🔖', ['M6.5 2.8h11A1.5 1.5 0 0 1 19 4.3V21.5l-7-4.6-7 4.6V4.3a1.5 1.5 0 0 1 1.5-1.5z']],
+  ['folder', 'Dossier', '📁', ['M2.5 6.5a2 2 0 0 1 2-2h4.6l2.2 2.4h8.2a2 2 0 0 1 2 2V18.5a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2z']],
+  ['info', 'Info', 'ℹ️', ['!' + pC(12, 12, 10) + pC(12, 7.6, 1.5) + pR(10.8, 10.6, 2.4, 7, 1.2)]],
+  ['bell', 'Alerte', '🔔', ['M12 2.6a6 6 0 0 1 6 6V13l1.9 3.2a.8.8 0 0 1-.7 1.2H4.8a.8.8 0 0 1-.7-1.2L6 13V8.6a6 6 0 0 1 6-6z', 'M9.6 19.2h4.8a2.4 2.4 0 0 1-4.8 0z']],
+  ['leaf', 'Nature', '🌱', ['M20 4C10.5 4 5 9 5 15.2c0 2.4 1.2 4.6 3.2 5.8C8.6 17.4 11.6 13.6 16 11.6 12.4 14.4 10 17.6 9 21.2c.9.3 1.8.5 2.8.5C18 21.7 20 14.5 20 4z']],
+  ['sparkle', 'IA', '✨', ['M10 2.5c.7 4.7 2.8 6.8 7.5 7.5-4.7.7-6.8 2.8-7.5 7.5-.7-4.7-2.8-6.8-7.5-7.5 4.7-.7 6.8-2.8 7.5-7.5z', 'M19 14c.3 2 1.1 2.8 3 3.1-1.9.3-2.7 1.1-3 3.1-.3-2-1.1-2.8-3-3.1 1.9-.3 2.7-1.1 3-3.1z']],
+  ['agent', 'Agent', '🤖', ['!' + pR(4, 7.5, 16, 12.5, 4) + pC(9, 13.2, 1.8) + pC(15, 13.2, 1.8) + pR(9.3, 16.6, 5.4, 1.5, .75), pR(11, 3.6, 2, 4.2, 0), pC(12, 3.2, 1.6), pR(1.4, 11.5, 1.8, 4.8, .9), pR(20.8, 11.5, 1.8, 4.8, .9)]],
+  ['agents', 'Agents', '🕸️', [pC(12, 5.5, 3.1), pC(5.5, 18, 3.1), pC(18.5, 18, 3.1), pL(12, 5.5, 5.5, 18, 1.8), pL(12, 5.5, 18.5, 18, 1.8), pL(5.5, 18, 18.5, 18, 1.8)]],
+  ['chip', 'Processeur', '🖥️', (function () { var a = ['!' + pR(6, 6, 12, 12, 2.5) + pR(9.5, 9.5, 5, 5, 1)]; [8.7, 11.2, 13.7].forEach(function (t) { a.push(pR(t, 2.2, 1.6, 3.6, .8), pR(t, 18.2, 1.6, 3.6, .8), pR(2.2, t, 3.6, 1.6, .8), pR(18.2, t, 3.6, 1.6, .8)); }); return a; })()],
+  ['network', 'Réseau', '🔗', [pC(4.8, 7, 2.5), pC(4.8, 17, 2.5), pC(12, 12, 3), pC(19.2, 7, 2.5), pC(19.2, 17, 2.5), pL(4.8, 7, 12, 12, 1.5), pL(4.8, 17, 12, 12, 1.5), pL(19.2, 7, 12, 12, 1.5), pL(19.2, 17, 12, 12, 1.5)]],
+  ['assistant', 'Assistant', '💭', ['!' + pR(2.5, 3.5, 19, 14.5, 4.2) + 'M12 6.4c.4 2.3 1.4 3.3 3.7 3.7-2.3.4-3.3 1.4-3.7 3.7-.4-2.3-1.4-3.3-3.7-3.7 2.3-.4 3.3-1.4 3.7-3.7z', 'M6.5 17.5v4.2l4.8-4.2z']]
+];

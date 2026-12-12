@@ -1,0 +1,91 @@
+NOUVEAUTÉ 2.5.1 — Mise à jour 100 % en arrière-plan
+• Au démarrage, si une version plus récente existe, elle est téléchargée, vérifiée et préparée en silence (pastille en bas à gauche). Un clic sur « Redémarrer » ou la simple fermeture de l'app l'installe. Aucune page web, aucun glisser-déposer.
+
+NOUVEAUTÉ 2.5 — Mise à jour automatique
+• Menu MindFlow Studio > « Rechercher une mise à jour… » (ou Préférences).
+• Indiquez le dépôt GitHub qui publie vos releases (utilisateur/dépôt) : joignez le fichier .dmg à chaque release, avec un tag type v2.6.0.
+• L'app compare la version, télécharge le .dmg avec barre de progression (Téléchargement, Vérification SHA-256, Installation, Redémarrage), remplace l'application et la relance. En cas d'échec, l'ancienne version est restaurée.
+• Vérification automatique au démarrage (toutes les 12 h, désactivable) : une pastille « Mise à jour disponible » apparaît.
+• Dépôt privé : le jeton GitHub du Trousseau est utilisé. L'app doit être dans un dossier modifiable (ex. Applications).
+
+NOUVEAUTÉ 2.4 — Import GitHub
+• Menu Préférences ou menu de la carte > « Importer depuis GitHub… ».
+• Saisissez un utilisateur ou une organisation, choisissez vos dépôts (12 max) : un schéma est généré par dépôt (Aperçu, Stack, Structure, Versions & builds, Activité).
+• Versions de build : releases (avec fichiers .ipa/.dmg…), tags, package.json, fichier VERSION, builds GitHub Actions.
+• Les tickets GitHub deviennent des tâches du Suivi, classées automatiquement (Développement, Système…).
+• Jeton facultatif (dépôts privés) : stocké dans le Trousseau macOS, jamais dans vos cartes. Sans jeton : 60 requêtes/h (≈ 9 par dépôt).
+
+MindFlow Studio 2.3.0 — développé par Lahbib.AI — carte mentale pour macOS (macOS 10.15 Catalina ou plus récent)
+
+INSTALLATION
+1. Glissez « MindFlow Studio » dans le dossier Applications.
+2. Au premier lancement : clic droit (ou Ctrl-clic) sur l'application > Ouvrir > Ouvrir.
+   (L'application n'est pas signée par Apple, macOS demande donc une confirmation unique.)
+   Si macOS refuse encore, ouvrez le Terminal et tapez :
+   xattr -dr com.apple.quarantine "/Applications/MindFlow Studio.app"
+
+NOUVEAUTÉ 2.3 — CÂBLE DÉBRANCHABLE + RANGEMENT INTELLIGENT PAR CLASSE
+- Schéma : sélectionnez un nœud, une prise ronde apparaît au bout de son câble. Glissez-la sur un autre nœud pour rebrancher le nœud (et toute sa branche) ailleurs ; relâcher dans le vide ou Échap annule ; ⌘Z annule le rebranchement.
+- Suivi : une nouvelle tâche est classée selon son texte et le type de projet (Développement : Web HTML/CSS/JS, React, iOS (IPA), macOS, Android, Backend/API, Scripts ; Système : Serveur, Sécurité, Données, Performance ; Design, Documentation, Tests, Marketing). Les nœuds déjà présents dans la carte (« Développement », « Webapp »…) sont réutilisés, sinon créés sous « Roadmap ».
+- Bouton « Ranger le schéma par classe » (Suivi) : reclasse en une fois les nœuds créés par le suivi.
+
+NOUVEAUTÉ 2.2 — La colonne « Lien schéma » (Tableau, Kanban, Chronologie) affiche le chemin complet du nœud : Projet MG / Développement / Webapp (info-bulle = chemin entier, clic = aller au nœud).
+NOUVEAUTÉ 2.1.1 — Renommer une tâche créée par le Suivi renomme son nœud (et inversement) ; la supprimer supprime son nœud (⌘Z restaure les deux).
+NOUVEAUTÉ 2.1 — SUIVI ↔ SCHÉMA PLUS LIBRE
+- Le statut d'une carte se change toujours à la main (glisser dans le Kanban, pastille, menu) : il n'est plus bloqué par les cases du schéma. Terminé coche la branche liée, À faire la décoche ; les cases ne reprennent la main que lorsqu'on les coche ou décoche.
+- Une nouvelle tâche ajoutée dans le Suivi crée un nœud dans le schéma : branche « Roadmap » rattachée à la racine (créée une fois, puis réutilisée), une case à cocher par tâche (cochée si Terminé). Annulable avec ⌘Z. Désactivable dans Préférences.
+
+NOUVEAUTÉ 2.0 — SUIVI EN 3 VUES SYNCHRONISÉES (Tableau · Kanban · Chronologie)
+- Sélecteur de vue en haut du Suivi ; les trois vues lisent les mêmes tâches (par carte), partagent les filtres globaux et passent dans ⌘Z.
+- Tableau : poignée ⋮⋮ pour glisser une ligne (autre groupe ou autre position), accordéon fluide, barre segmentée quand un groupe est replié, micro-confettis sur Terminé.
+- Kanban : 4 colonnes colorées avec compteur, cartes compactes (catégorie, priorité, version, ↗ nœud, note), glisser entre colonnes et réordonner, « Nouvelle carte » (Entrée), double-clic pour renommer.
+- Chronologie : jalons par version cible (ou par statut) avec % de tâches terminées ; clic sur une tâche = statut, priorité, version, ouvrir le nœud.
+- Un statut piloté par les cases du schéma ne peut pas être forcé par glisser-déposer (message explicatif).
+
+NOUVEAUTÉ 1.5 — AVANCEMENT PILOTÉ PAR LES CASES DU SCHÉMA
+- Une tâche liée à un nœud suit les cases à cocher de ce nœud et de sa branche : avancement = cases cochées / total.
+- 0 % = À faire, 1-99 % = En cours, 100 % = Terminé (« Prêt / Prochaine MAJ » reste possible à 100 %).
+- Passer la tâche en Terminé coche toute la branche ; À faire la décoche. La barre est alors en lecture seule (info-bulle : x/y cases).
+- Sans case dans la branche, ou synchro désactivée (Préférences), le % reste manuel.
+
+NOUVEAUTÉ 1.4 — AVANCEMENT EN % ANIMÉ + DESIGN ROADMAP PREMIUM
+- Colonne « Avancement » : cliquez ou faites glisser la barre (pas de 5 %), ou utilisez ←/→ au clavier.
+- Le statut suit le % : 0 % = À faire, 1-99 % = En cours, 100 % = Prêt ; Terminé et Prêt forcent 100 %, À faire remet 0 %.
+- Animations : barres, anneau de progression global, compteurs, répartition par statut, déplacement fluide des lignes entre groupes (désactivées si le Mouvement réduit est actif).
+- Bandeau de synthèse : anneau d'avancement global, cartes cliquables par statut, barre de répartition.
+- Interface plus épurée : cartes translucides, pastilles teintées, priorités en barres, thèmes clair/sombre.
+
+NOUVEAUTÉ 1.3 — SUIVI / ROADMAP (style Monday)
+- Basculeur « Schéma | Suivi » dans la barre d'outils (⌥⌘R). Le schéma n'est pas modifié.
+- 4 groupes repliables colorés : À faire, En cours, Prêt / Prochaine MAJ, Terminé.
+- Colonnes : tâche (titre éditable + note rapide), catégorie (UI, Moteur, Fix, Feature, Perf), statut, priorité, version cible, lien vers le nœud du schéma.
+- « + Ajouter une tâche » en bas de chaque groupe (Entrée). Filtres : statut, priorité, version, recherche, masquer les terminés.
+- Depuis le schéma : clic droit sur un nœud (ou bouton de la barre rapide) > « Envoyer vers le suivi ».
+- Passer une tâche liée en Terminé coche la case du nœud, et inversement (désactivable dans Préférences).
+- Les tâches sont enregistrées avec chaque carte (annuler/rétablir, export .mindflow, synchronisation) ; les anciennes cartes s'ouvrent sans changement.
+
+NOUVEAUTÉS 1.2
+- Nouveau logo et intro animée au démarrage (clic ou touche pour passer ; Préférences > Intro au démarrage / Son de l'intro).
+- À propos : version et « Développé par Lahbib.AI » (menu MindFlow Studio > À propos, ou Préférences).
+- Banque de plus de 330 icônes flat, classées par catégorie avec recherche (inspecteur > Icône).
+
+NOUVEAUTÉS 1.1
+- Onglets : plusieurs cartes ouvertes ; glissez un nœud sur un onglet pour le déplacer
+  dans l'autre carte. ⌘W ferme l'onglet, ⌃⇥ passe au suivant.
+- Modèles : brainstorming, projet, planning de la semaine (bouton + des onglets).
+- Images : glissez-déposez une image ou une capture sur un nœud, ou collez-la (⌘V).
+- Icônes SVG : inspecteur > Icône > « Importer SVG… » (les scripts sont supprimés).
+- Style : ⌥⌘C copie le style d'un nœud, ⌥⌘V le colle.
+- Tout déplier ⌥⌘= / tout replier ⌥⌘-.
+- Plan d'ensemble (mini-carte) : ⌥⌘O.
+- Exports : PNG, PDF, PowerPoint (.pptx), Markdown, .mindflow.
+- Synchronisation : Préférences > Synchronisation iCloud… choisit un dossier
+  (par défaut iCloud Drive) ; les cartes y sont fusionnées entre vos Mac.
+
+VOS DONNÉES
+Elles sont enregistrées automatiquement dans :
+~/Bibliothèque/Application Support/MindFlow Studio/library.json
+Fichier > Enregistrer sous… crée un fichier .mindflow à partager ou sauvegarder.
+
+CRÉDITS
+Icônes : Material Design Icons © Pictogrammers (licence libre Apache-2.0) — https://pictogrammers.com

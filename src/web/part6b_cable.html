@@ -1,0 +1,50 @@
+/* ═══ Schéma — câble débranchable : glisser la prise d'un nœud sélectionné vers un autre nœud pour le rebrancher ═══ */
+var CBL = null, plugEl = null, ghostEl = null;
+function positionPlug() {
+  if (!plugEl) return; var m = curMap(), n = m && S.sel && m.nodes[S.sel], show = false;
+  if (n && n.parentId && m.nodes[n.parentId] && edgeEls[n.id] && !drag && !CBL && !document.body.classList.contains('view-road')) {
+    var g = edgeGeom(m, m.nodes[n.parentId], n); plugEl.style.left = g.x2 + 'px'; plugEl.style.top = g.y2 + 'px'; show = true;
+  }
+  plugEl.classList.toggle('show', show);
+}
+/* rattache un nœud (et sa branche) à un nouveau parent, sans historique : réutilisé par le rangement du Suivi */
+function reparentRaw(m, id, tgt) {
+  var n = m.nodes[id], p = m.nodes[tgt]; if (!n || !p || id === tgt || descendants(id).indexOf(tgt) >= 0) return false;
+  n.parentId = tgt; p.collapsed = false; touch();
+  if (tgt === m.rootId && !isFinite(n.style.pal)) { var mx = -1; kids(tgt).forEach(function (s) { var q = m.nodes[s].style.pal; if (isFinite(q)) mx = Math.max(mx, q); }); n.style.pal = (mx + 1) % theme().palette.length; }
+  if (m.layout === 'free') {
+    var ps = sz(tgt), dir = p.x >= m.nodes[m.rootId].x ? 1 : -1, sibs = kids(tgt).filter(function (i) { return i !== id; }), x = p.x + dir * (ps.w / 2 + 120), y = p.y;
+    if (sibs.length) { var l = m.nodes[sibs[sibs.length - 1]]; y = l.y + sz(l.id).h + 14; x = l.x; }
+    var dx = x - n.x, dy = y - n.y; [id].concat(descendants(id)).forEach(function (i) { m.nodes[i].x += dx; m.nodes[i].y += dy; });
+  }
+  return true;
+}
+function cableWorld(e) { var r = $('viewport').getBoundingClientRect(); return { x: (e.clientX - r.left - cam.x) / cam.k, y: (e.clientY - r.top - cam.y) / cam.k }; }
+function cableMove(e) {
+  if (!CBL) return; var m = curMap(), n = m.nodes[CBL.id], p = m.nodes[n.parentId], w = cableWorld(e), g = edgeGeom(m, p, n);
+  ghostEl.setAttribute('d', edgePath({ x1: g.x1, y1: g.y1, x2: w.x, y2: w.y, v: false }, 'curve'));
+  var el = document.elementFromPoint(e.clientX, e.clientY), nd = el && el.closest ? el.closest('.node') : null, tid = nd ? nd.dataset.id : null;
+  if (tid && (tid === CBL.id || descendants(CBL.id).indexOf(tid) >= 0)) tid = null;
+  if (CBL.tgt !== tid) { if (CBL.tgt && nodeEls[CBL.tgt]) nodeEls[CBL.tgt].wrap.classList.remove('cable-target'); if (tid && nodeEls[tid]) nodeEls[tid].wrap.classList.add('cable-target'); CBL.tgt = tid; }
+}
+function cableStop() {
+  var c = CBL; CBL = null; document.body.classList.remove('cabling');
+  if (ghostEl && ghostEl.parentNode) ghostEl.parentNode.removeChild(ghostEl); ghostEl = null;
+  if (c) { if (c.tgt && nodeEls[c.tgt]) nodeEls[c.tgt].wrap.classList.remove('cable-target'); if (edgeEls[c.id]) edgeEls[c.id].style.opacity = ''; try { plugEl.releasePointerCapture(c.pid); } catch (x) {} }
+  positionPlug(); return c;
+}
+function cableEnd() {
+  var c = cableStop(); if (!c || !c.tgt) return; var m = curMap(), n = m.nodes[c.id]; if (!n || c.tgt === n.parentId) return;
+  mutate(function () { reparentRaw(m, c.id, c.tgt); }); S.fresh = null; toast('Câble rebranché sur « ' + rmLabel(m.nodes[c.tgt]) + ' »'); select(c.id);
+}
+function initCable() {
+  plugEl = document.createElement('div'); plugEl.id = 'plug'; plugEl.title = 'Débrancher le câble : glisser vers un autre nœud'; $('world').appendChild(plugEl);
+  plugEl.addEventListener('pointerdown', function (e) {
+    if (e.button !== 0) return; e.stopPropagation(); e.preventDefault(); var m = curMap(), id = S.sel; if (!id || !m.nodes[id] || !m.nodes[id].parentId) return; closeMenu(); finishTween();
+    CBL = { id: id, pid: e.pointerId, tgt: null }; try { plugEl.setPointerCapture(e.pointerId); } catch (x) {}
+    ghostEl = document.createElementNS('http://www.w3.org/2000/svg', 'path'); ghostEl.setAttribute('class', 'edge ghost'); ghostEl.setAttribute('stroke', 'var(--accent)'); ghostEl.setAttribute('stroke-width', '3'); ghostEl.style.pointerEvents = 'none'; $('edges').appendChild(ghostEl);
+    document.body.classList.add('cabling'); if (edgeEls[id]) edgeEls[id].style.opacity = '.15'; plugEl.classList.remove('show'); cableMove(e);
+  });
+  plugEl.addEventListener('pointermove', cableMove); plugEl.addEventListener('pointerup', cableEnd); plugEl.addEventListener('pointercancel', cableStop);
+  document.addEventListener('keydown', function (e) { if (CBL && e.key === 'Escape') { e.stopPropagation(); cableStop(); } }, true);
+}

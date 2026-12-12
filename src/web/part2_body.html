@@ -1,0 +1,133 @@
+<body>
+<div id="splash"><div class="spv"><video id="spvid" muted playsinline preload="auto" src="assets/splash.mp4"></video></div><div class="spcred"><b>Développé par Lahbib.AI</b><span id="spver"></span></div><button class="spskip" id="spskip">Passer ›</button></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-collapse" viewBox="0 0 24 24"><path d="M7 4.5l5 5 5-5"/><path d="M7 19.5l5-5 5 5"/></symbol>
+<symbol id="i-expand" viewBox="0 0 24 24"><path d="M7 9.5l5-5 5 5"/><path d="M7 14.5l5 5 5-5"/></symbol>
+<symbol id="i-map" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="3"/><rect x="12" y="10" width="5" height="5" rx="1.2"/></symbol>
+<symbol id="i-image" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M4.5 17.5l4.5-4.5 3.5 3.5 3-3 4 4"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+<symbol id="i-child" viewBox="0 0 24 24"><path d="M6 4v9a3 3 0 0 0 3 3h3"/><path d="M17 12.5v7M13.5 16h7"/></symbol>
+<symbol id="i-sibling" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8.5v7M8.5 12h7"/></symbol>
+<symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4.5 19.5l1-4L16.2 4.8a2 2 0 0 1 2.9 0l.1.1a2 2 0 0 1 0 2.9L8.5 18.5z"/><path d="M14.5 6.5l3 3"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15"/><path d="M9.5 7V4.8c0-.4.3-.8.8-.8h3.4c.5 0 .8.4.8.8V7"/><path d="M6.5 7l.8 12c0 .6.5 1 1.1 1h7.2c.6 0 1.1-.4 1.1-1l.8-12"/><path d="M10 11v5.5M14 11v5.5"/></symbol>
+<symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+<symbol id="i-redo" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="M6.5 9.5l5.5 5.5 5.5-5.5"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="M6.5 14.5L12 9l5.5 5.5"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M5 19.5h14"/></symbol>
+<symbol id="i-sidebar" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M14.5 4.5v15"/></symbol>
+<symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M20 9V5.5A1.5 1.5 0 0 0 18.5 4H15M4 15v3.5A1.5 1.5 0 0 0 5.5 20H9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.4"/><circle cx="12" cy="4.6" r="1.6"/><circle cx="12" cy="19.4" r="1.6"/><circle cx="4.6" cy="12" r="1.6"/><circle cx="19.4" cy="12" r="1.6"/><path d="M12 9.6V6.2M12 14.4v3.4M9.6 12H6.2M14.4 12h3.4"/></symbol>
+<symbol id="i-tree" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="2"/><path d="M7.5 12H11M11 6v12M11 6h6M11 12h6M11 18h6"/><circle cx="18.6" cy="6" r="1.4"/><circle cx="18.6" cy="12" r="1.4"/><circle cx="18.6" cy="18" r="1.4"/></symbol>
+<symbol id="i-org" viewBox="0 0 24 24"><circle cx="12" cy="5.5" r="2"/><path d="M12 7.5V11M5.5 11h13M5.5 11v3.5M12 11v3.5M18.5 11v3.5"/><circle cx="5.5" cy="17" r="1.8"/><circle cx="12" cy="17" r="1.8"/><circle cx="18.5" cy="17" r="1.8"/></symbol>
+<symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+<symbol id="i-note" viewBox="0 0 24 24"><path d="M6.5 4h8l4 4v11a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M14.5 4v4h4M9 12.5h6M9 16h6"/></symbol>
+<symbol id="i-alL" viewBox="0 0 24 24"><path d="M4 6h16M4 10.5h9M4 15h16M4 19.5h9"/></symbol>
+<symbol id="i-alC" viewBox="0 0 24 24"><path d="M4 6h16M7.5 10.5h9M4 15h16M7.5 19.5h9"/></symbol>
+<symbol id="i-alR" viewBox="0 0 24 24"><path d="M4 6h16M11 10.5h9M4 15h16M11 19.5h9"/></symbol>
+</defs></svg>
+
+<header id="bar">
+  <div class="grp">
+    <button class="btn" id="mapBtn" title="Mes cartes"><span id="mapTitle">Carte</span><i class="ico" data-i="chev"></i></button>
+    <span class="sep"></span>
+    <button class="btn icon" id="undoBtn" title="Annuler (⌘Z)"><i class="ico" data-i="undo"></i></button>
+    <button class="btn icon" id="redoBtn" title="Rétablir (⇧⌘Z)"><i class="ico" data-i="redo"></i></button>
+  </div>
+  <div class="grp">
+    <div class="seg" id="viewSeg">
+      <button data-view="map" class="on" title="Vue Schéma (carte mentale)"><i class="ico" data-i="map"></i><span class="tl">Schéma</span></button>
+      <button data-view="road" title="Suivi / Roadmap (⌥⌘R)"><i class="ico" data-i="board"></i><span class="tl">Suivi</span></button>
+    </div>
+    <div class="seg" id="layoutSeg">
+      <button data-layout="star" title="Disposition en étoile"><i class="ico" data-i="star"></i><span class="tl">Étoile</span></button>
+      <button data-layout="tree" title="Disposition en arbre"><i class="ico" data-i="tree"></i><span class="tl">Arbre</span></button>
+      <button data-layout="org" title="Organigramme"><i class="ico" data-i="org"></i><span class="tl">Organigramme</span></button>
+    </div>
+  </div>
+  <div class="grp">
+    <div class="searchbox" id="search"><i class="ico" data-i="search"></i><input id="q" placeholder="Rechercher" spellcheck="false"><span id="qc"></span>
+      <button class="btn icon" id="qPrev" style="width:22px;height:22px"><i class="ico" data-i="up"></i></button>
+      <button class="btn icon" id="qNext" style="width:22px;height:22px"><i class="ico" data-i="chev"></i></button>
+      <button class="btn icon" id="qClose" style="width:22px;height:22px"><i class="ico" data-i="x"></i></button></div>
+    <button class="btn icon" id="findBtn" title="Rechercher (⌘F)"><i class="ico" data-i="search"></i></button>
+    <button class="btn icon" id="exportBtn" title="Exporter"><i class="ico" data-i="download"></i></button>
+    <button class="btn icon" id="prefsBtn" title="Apparence"><i class="ico" data-i="sliders"></i></button>
+    <span class="sep"></span>
+    <button class="btn icon on" id="inspBtn" title="Inspecteur de style (⌥⌘I)"><i class="ico" data-i="sidebar"></i></button>
+  </div>
+</header>
+<nav id="tabs" aria-label="Cartes ouvertes"></nav>
+
+<div id="viewport"><div id="grid"></div><div id="world"><svg id="edges" xmlns="http://www.w3.org/2000/svg"></svg><div id="nodes"></div></div></div>
+<div id="hint">Double-clic pour renommer · Tab pour ajouter une idée</div>
+
+<div id="quick">
+  <button id="qaChild" title="Nœud enfant (Tab)"><i class="ico" data-i="child"></i></button>
+  <button id="qaSib" title="Nœud frère (Entrée)"><i class="ico" data-i="sibling"></i></button>
+  <button id="qaEdit" title="Renommer (F2)"><i class="ico" data-i="pencil"></i></button>
+  <button id="qaTask" title="Envoyer vers le suivi"><i class="ico" data-i="share"></i></button>
+  <button id="qaDel" class="danger" title="Supprimer (⌫)"><i class="ico" data-i="trash"></i></button>
+</div>
+
+<aside id="inspector">
+  <div class="i-head"><div class="seg full" id="itabs"><button class="on" data-tab="style">Style</button><button data-tab="text">Texte</button><button data-tab="link">Lien</button></div></div>
+  <div class="i-body">
+    <div class="empty" id="iempty">Sélectionnez un nœud pour modifier son apparence.</div>
+    <div class="pane on" id="pane-style">
+      <div class="field"><div class="lbl">Remplissage</div><div class="sw" id="swFill"></div></div>
+      <div class="field"><div class="lbl">Forme</div><div class="seg full" id="shapes"><button data-shape="rounded">Arrondi</button><button data-shape="pill">Pilule</button><button data-shape="box">Carré</button><button data-shape="ellipse">Ovale</button><button data-shape="underline">Ligne</button></div></div>
+      <div class="field"><div class="lbl"><span>Contour</span><span id="bwv"></span></div>
+        <div class="rowf"><div class="sw"><label class="c custom" id="strokeC" title="Couleur du contour"><input type="color" id="inStroke"></label></div><input type="range" id="inBw" min="0" max="4" step=".5"></div>
+        <div class="seg full" id="bstyle" style="margin-top:8px"><button data-bs="solid">Plein</button><button data-bs="dashed">Tirets</button><button data-bs="dotted">Points</button></div></div>
+      <div class="field"><div class="lbl"><span>Icône</span><span class="lblr"><button class="lnk" id="svgImport" title="Ajouter vos propres icônes (SVG)">Importer SVG…</button><button class="lnk" id="iconClear">Aucune</button></span></div><div class="isearch"><input id="iconQ" type="search" placeholder="Rechercher une icône…" autocomplete="off" spellcheck="false"></div><div class="icats" id="icats"></div><div class="icons" id="icons"></div>
+        <div class="lbl" id="myLbl" style="display:none"><span>Mes icônes</span></div><div class="icons myicons" id="myicons"></div>
+        <div id="iconopts"><div class="lbl">Couleur de l’icône</div><div class="sw" id="swIcon"></div>
+          <div class="seg full" id="isize" style="margin-top:10px"><button data-is="s">Petite</button><button data-is="m">Moyenne</button><button data-is="l">Grande</button></div>
+          <div class="trow" style="margin:10px 0 0"><span>Pastille colorée</span><label class="switch"><input type="checkbox" id="inBadge"><span></span></label></div></div></div>
+      <div class="field"><div class="lbl"><span>Image</span><button class="lnk" id="imgClear">Retirer</button></div>
+        <div class="rowf"><div class="thumb" id="imgThumb"><i class="ico" data-i="image"></i></div><button class="btn" id="imgAdd" style="background:var(--surface-2)">Ajouter une image…</button></div>
+        <div class="hint2">Vous pouvez aussi glisser-déposer ou coller une image sur la carte.</div></div>
+      <div class="trow"><span>Case à cocher</span><label class="switch"><input type="checkbox" id="inCb"><span></span></label></div>
+      <div class="btnrow two"><button class="btn" id="copyStyleBtn" title="⌥⌘C">Copier le style</button><button class="btn" id="pasteStyleBtn" title="⌥⌘V">Coller le style</button></div>
+      <div class="btnrow"><button class="btn" id="applyBranch">Appliquer le style à la branche</button><button class="btn" id="resetStyle">Réinitialiser le style</button></div>
+    </div>
+    <div class="pane" id="pane-text">
+      <div class="field"><div class="lbl">Couleur du texte</div><div class="sw" id="swText"></div></div>
+      <div class="field"><div class="lbl">Police</div><select class="in sel2" id="inFont"></select></div>
+      <div class="field"><div class="lbl"><span>Taille</span><span id="sizev"></span></div><div class="rowf"><input type="range" id="inSize" min="10" max="36" step="1"></div></div>
+      <div class="field"><div class="lbl">Mise en forme</div><div class="seg full" id="fmt"><button data-f="bold"><b>G</b></button><button data-f="italic"><i>I</i></button><button data-f="underline"><u>S</u></button><button data-f="strike"><s>B</s></button></div></div>
+      <div class="field"><div class="lbl">Alignement</div><div class="seg full" id="aligns"><button data-al="left"><i class="ico" data-i="alL"></i></button><button data-al="center"><i class="ico" data-i="alC"></i></button><button data-al="right"><i class="ico" data-i="alR"></i></button></div></div>
+    </div>
+    <div class="pane" id="pane-link">
+      <div class="field"><div class="lbl">Couleur de la branche</div><div class="sw" id="swAccent"></div></div>
+      <div class="field"><div class="lbl"><span>Épaisseur du trait</span><span id="lwv"></span></div><div class="rowf"><input type="range" id="inLw" min="1" max="8" step=".5"></div></div>
+      <div class="field"><div class="lbl">Tracé</div><div class="seg full" id="lstyle"><button data-ls="curve">Courbe</button><button data-ls="straight">Droit</button><button data-ls="elbow">Angle</button><button data-ls="dashed">Tirets</button></div></div>
+      <div class="trow"><span>Animer le trait</span><label class="switch"><input type="checkbox" id="inFlow"><span></span></label></div>
+      <div class="field"><div class="lbl">Notes</div><textarea class="in" id="inNotes" placeholder="Idées, liens, détails…"></textarea></div>
+      <div class="trow"><span>Afficher sous le titre</span><label class="switch"><input type="checkbox" id="inInline"><span></span></label></div>
+    </div>
+  </div>
+</aside>
+
+<div id="zoombar">
+  <button class="btn icon" id="zCollapse" title="Tout replier (⌥⌘−)"><i class="ico" data-i="collapse"></i></button>
+  <button class="btn icon" id="zExpand" title="Tout déplier (⌥⌘=)"><i class="ico" data-i="expand"></i></button>
+  <button class="btn icon on" id="zMini" title="Plan d’ensemble (⌥⌘O)"><i class="ico" data-i="map"></i></button>
+  <span class="sep" style="margin:0 3px"></span>
+  <button class="btn icon" id="zOut" title="Zoom arrière (⌘−)"><i class="ico" data-i="minus"></i></button>
+  <span id="zoomv" title="Taille réelle (⌘0)">100%</span>
+  <button class="btn icon" id="zIn" title="Zoom avant (⌘+)"><i class="ico" data-i="plus"></i></button>
+  <span class="sep" style="margin:0 3px"></span>
+  <button class="btn icon" id="zFit" title="Ajuster à la fenêtre (⌘9)"><i class="ico" data-i="fit"></i></button>
+</div>
+<div id="miniwrap"><canvas id="mini"></canvas></div>
+<div id="mback"><div id="modal"></div></div>
+<div id="toast"></div>
+<input type="file" id="file" accept=".mindflow,.json,application/json" style="display:none">
+<input type="file" id="svgfile" accept=".svg,image/svg+xml" multiple style="display:none">
+<input type="file" id="imgfile" accept="image/*" style="display:none">

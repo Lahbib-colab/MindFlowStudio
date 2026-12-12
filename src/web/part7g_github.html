@@ -1,0 +1,191 @@
+/* ═══ GitHub — import de dépôts : schémas intelligents, versions de build, tickets → Suivi ═══ */
+var GH = { ctl: null, token: '', rate: null, busy: false };
+var KC_CB = {}, KC_N = 0;
+function kcReply(id, v) { var f = KC_CB[id]; delete KC_CB[id]; if (f) f(v || ''); }
+function ghTokenGet(cb) {
+  if (NATIVE) { var id = 'k' + (++KC_N); KC_CB[id] = cb; post({ type: 'keychain', op: 'get', id: id }); setTimeout(function () { if (KC_CB[id]) { delete KC_CB[id]; cb(''); } }, 2500); }
+  else { var v = ''; try { v = localStorage.getItem('mf_gh_token') || ''; } catch (e) {} cb(v); }
+}
+function ghTokenSet(v) {
+  if (NATIVE) post({ type: 'keychain', op: v ? 'set' : 'del', value: v || '' });
+  else { try { if (v) localStorage.setItem('mf_gh_token', v); else localStorage.removeItem('mf_gh_token'); } catch (e) {} }
+}
+function ghFetch(path, raw) {
+  var hd = { Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }; if (GH.token) hd.Authorization = 'Bearer ' + GH.token;
+  return fetch('https://api.github.com' + path, { headers: hd, signal: GH.ctl ? GH.ctl.signal : undefined }).then(function (r) {
+    var rem = r.headers.get('x-ratelimit-remaining'); if (rem !== null) GH.rate = { left: +rem, reset: (+r.headers.get('x-ratelimit-reset') || 0) * 1000 };
+    if (r.ok) return raw ? r.text() : r.json(); var e = new Error('HTTP ' + r.status); e.status = r.status; throw e;
+  });
+}
+function ghErr(e) {
+  if (e && e.name === 'AbortError') return 'Annulé.';
+  if (e && e.status === 401) return 'Jeton refusé (expiré ou invalide).';
+  if (e && e.status === 403) return 'Limite GitHub atteinte' + (GH.rate && GH.rate.reset ? ' : réessayez vers ' + new Date(GH.rate.reset).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '') + (GH.token ? '.' : ' — ou ajoutez un jeton (5 000 requêtes/h).');
+  if (e && e.status === 404) return 'Introuvable' + (GH.token ? '.' : ' (dépôt privé ? ajoutez un jeton).');
+  if (e instanceof TypeError) return 'Connexion à GitHub impossible (réseau).';
+  return 'Erreur GitHub (' + ((e && (e.status || e.message)) || '?') + ').';
+}
+function ghOpt(path, raw) { return ghFetch(path, raw).catch(function (e) { if (e && (e.name === 'AbortError' || e.status === 401 || (e.status === 403 && GH.rate && GH.rate.left === 0))) throw e; return null; }); }
+function ghList(user) {
+  var me = GH.token ? ghFetch('/user').catch(function () { return null; }) : Promise.resolve(null);
+  return me.then(function (u) {
+    var own = u && (!user || u.login.toLowerCase() === user.toLowerCase());
+    if (!own && !user) throw Object.assign(new Error('user'), { status: 0, msg: 'Saisissez un utilisateur ou une organisation.' });
+    var base = own ? '/user/repos?affiliation=owner&sort=pushed&per_page=100' : '/users/' + encodeURIComponent(user) + '/repos?sort=pushed&per_page=100', all = [], page = 1;
+    function next() { return ghFetch(base + '&page=' + page).then(function (a) { all = all.concat(a); if (a.length === 100 && page < 3) { page++; return next(); } return all; }); }
+    return next();
+  });
+}
+function ghRepoData(r) {
+  var f = '/repos/' + r.full_name, d = {};
+  return Promise.all([ghOpt(f + '/languages'), ghOpt(f + '/contents'), ghOpt(f + '/releases?per_page=8'), ghOpt(f + '/tags?per_page=8'), ghOpt(f + '/commits?per_page=5'),
+    ghOpt(f + '/issues?state=open&per_page=30'), ghOpt(f + '/issues?state=closed&per_page=10&sort=updated'), ghOpt(f + '/actions/runs?per_page=5')]).then(function (a) {
+    d.langs = a[0] || {}; d.root = Array.isArray(a[1]) ? a[1] : []; d.rel = Array.isArray(a[2]) ? a[2] : []; d.tags = Array.isArray(a[3]) ? a[3] : []; d.commits = Array.isArray(a[4]) ? a[4] : [];
+    d.issues = (Array.isArray(a[5]) ? a[5] : []).filter(function (i) { return !i.pull_request; }); d.closed = (Array.isArray(a[6]) ? a[6] : []).filter(function (i) { return !i.pull_request && i.state_reason !== 'not_planned'; }); d.runs = a[7] && a[7].workflow_runs ? a[7].workflow_runs : [];
+    var has = function (n) { return d.root.some(function (x) { return x.type === 'file' && x.name.toLowerCase() === n; }); };
+    return Promise.all([has('package.json') ? ghOpt(f + '/contents/package.json', true) : null, has('version') ? ghOpt(f + '/contents/VERSION', true) : null]);
+  }).then(function (b) {
+    try { d.pkg = b[0] ? JSON.parse(b[0]) : null; } catch (e) { d.pkg = null; } d.verfile = b[1] ? String(b[1]).trim().split(/\s/)[0].slice(0, 30) : ''; return d;
+  });
+}
+/* ── reconnaissance du type de projet ── */
+function ghDetect(r, d) {
+  var names = d.root.map(function (x) { return x.name.toLowerCase(); }), has = function (n) { return names.indexOf(n) >= 0; }, ends = function (re) { return names.some(function (n) { return re.test(n); }); };
+  var pk = d.pkg || {}, deps = {}; [pk.dependencies, pk.devDependencies].forEach(function (o) { if (o) for (var k in o) deps[k] = 1; });
+  var txt = rmNorm((r.name || '') + ' ' + (r.description || '') + ' ' + (r.topics || []).join(' ')), L = [], main = null;
+  if (deps.react || deps['react-dom'] || deps.next) { main = 'React'; L.push('React'); if (deps.next) L.push('Next.js'); }
+  if (deps['react-native'] || deps.expo) { main = main || 'React Native'; L.push('React Native'); }
+  if (deps.vue) { main = main || 'Vue'; L.push('Vue'); } if (deps.svelte) { main = main || 'Svelte'; L.push('Svelte'); } if (deps.electron) { L.push('Electron'); main = main || 'Electron'; }
+  if (deps.express || deps.fastify || deps.koa) { L.push('Node.js / API'); main = main || 'Backend / API'; }
+  if (ends(/\.xcodeproj$|\.xcworkspace$/) || has('package.swift') || has('podfile')) {
+    L.push('Swift / Xcode'); main = main || (/\bios\b|iphone|ipad|\bipa\b/.test(txt) ? 'iOS (IPA)' : /macos|appkit|\bdmg\b|\bmac\b/.test(txt) ? 'macOS' : 'iOS (IPA)');
+  }
+  if (has('build.gradle') || has('build.gradle.kts') || has('androidmanifest.xml') || has('settings.gradle')) { L.push('Android / Gradle'); main = main || 'Android'; }
+  if (has('requirements.txt') || has('pyproject.toml')) L.push('Python'); if (has('cargo.toml')) L.push('Rust'); if (has('go.mod')) L.push('Go'); if (has('dockerfile') || has('docker-compose.yml')) L.push('Docker');
+  if (has('.github')) L.push('GitHub Actions');
+  var top = Object.keys(d.langs).sort(function (a, b) { return d.langs[b] - d.langs[a]; })[0] || r.language || '';
+  if (!main && (has('index.html') || /^(html|css|javascript|typescript)$/i.test(top))) { main = 'Web (HTML / CSS / JS)'; L.push('HTML / CSS / JS'); }
+  if (!main && L.indexOf('Python') >= 0) main = 'Python'; if (!main && L.indexOf('Rust') >= 0) main = 'Rust'; if (!main && L.indexOf('Go') >= 0) main = 'Go';
+  return { main: main || top || 'Projet', labels: L, top: top };
+}
+/* ── génération du schéma ── */
+function ghFd(s) { var t = new Date(s); return isNaN(t) ? '' : t.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }); }
+function ghSz(b) { return b >= 1048576 ? (b / 1048576).toFixed(1) + ' Mo' : Math.max(1, Math.round(b / 1024)) + ' Ko'; }
+function ghLatest(d) { return (d.rel[0] && d.rel[0].tag_name) || (d.tags[0] && d.tags[0].name) || (d.pkg && d.pkg.version ? 'v' + d.pkg.version : '') || d.verfile || ''; }
+function ghSpec(r, d, kind) {
+  var B = [], ap = [], lat = ghLatest(d), tot = 0, k; for (k in d.langs) tot += d.langs[k];
+  ap.push(T('Type de projet : ' + kind.main, { icon: 'm-laptop' }));
+  if (r.description) ap.push(T(r.description.slice(0, 80) + (r.description.length > 80 ? '…' : ''), {}, [], r.description));
+  if (kind.top) ap.push(T('Langage : ' + kind.top));
+  ap.push(T('★ ' + (r.stargazers_count || 0) + ' · ' + (r.forks_count || 0) + ' forks · ' + (r.open_issues_count || 0) + ' tickets ouverts'));
+  ap.push(T('Visibilité : ' + (r.private ? 'privé' : 'public') + (r.archived ? ' · archivé' : '')));
+  if (r.license && r.license.name) ap.push(T('Licence : ' + r.license.name));
+  ap.push(T('Dernière activité : ' + ghFd(r.pushed_at))); ap.push(T('Branche : ' + (r.default_branch || 'main'), { icon: 'm-source-branch' }));
+  ap.push(T('github.com/' + r.full_name, { icon: 'm-link-variant' }, [], r.html_url)); B.push(T('Aperçu', { icon: 'info' }, ap));
+  var st = Object.keys(d.langs).sort(function (a, b) { return d.langs[b] - d.langs[a]; }).slice(0, 6).map(function (l) { return T(l + ' ' + Math.max(1, Math.round(100 * d.langs[l] / tot)) + ' %'); });
+  kind.labels.forEach(function (l) { st.push(T(l)); }); if (st.length) B.push(T('Stack', { icon: 'm-hammer-wrench' }, st.slice(0, 12)));
+  var dirs = d.root.filter(function (x) { return x.type === 'dir'; }).map(function (x) { return T(x.name + '/', { icon: 'folder' }); }), files = d.root.filter(function (x) { return x.type !== 'dir'; }).map(function (x) { return T(x.name); });
+  if (dirs.length || files.length) B.push(T('Structure', { icon: 'folder' }, dirs.concat(files).slice(0, 16)));
+  var vb = [];
+  if (lat) vb.push(T('Version actuelle : ' + lat, { icon: 'm-tag' }));
+  if (d.pkg && d.pkg.version && ('v' + d.pkg.version) !== lat && d.pkg.version !== lat) vb.push(T('package.json : v' + d.pkg.version));
+  if (d.verfile && d.verfile !== lat && 'v' + d.verfile !== lat) vb.push(T('Fichier VERSION : ' + d.verfile));
+  if (d.rel.length) vb.push(T('Releases', { icon: 'm-tag-multiple' }, d.rel.map(function (x) {
+    return T(x.tag_name + ' · ' + ghFd(x.published_at || x.created_at) + (x.prerelease ? ' · pré-version' : ''), {}, (x.assets || []).slice(0, 6).map(function (a) { return T(a.name + ' · ' + ghSz(a.size || 0)); }), (x.name || '') + (x.body ? '\n\n' + x.body.slice(0, 500) : ''));
+  })));
+  else if (d.tags.length) vb.push(T('Tags', { icon: 'm-tag-multiple' }, d.tags.map(function (x) { return T(x.name); })));
+  if (d.runs.length) vb.push(T('Builds (GitHub Actions)', { icon: 'm-hammer-wrench' }, d.runs.map(function (x) {
+    return T('#' + x.run_number + ' ' + (x.name || 'build') + ' · ' + (x.conclusion || x.status) + ' · ' + ghFd(x.created_at), { hasCheckbox: true, checked: x.conclusion === 'success' });
+  })));
+  if (vb.length) B.push(T('Versions & builds', { icon: 'm-tag-multiple' }, vb));
+  if (d.commits.length) B.push(T('Activité', { icon: 'm-history' }, d.commits.map(function (x) {
+    var c = x.commit || {}, msg = String(c.message || '').split('\n')[0]; return T(msg.slice(0, 70), {}, [], ((c.author && c.author.name) || '') + ' · ' + ghFd(c.author && c.author.date) + ' · ' + String(x.sha || '').slice(0, 7));
+  })));
+  return B;
+}
+function ghTask(m, i, done) {
+  var labels = (i.labels || []).map(function (l) { return rmNorm(typeof l === 'string' ? l : l.name); }), L = labels.join(' ');
+  var pr = /critical|urgent|blocker|p0|critique/.test(L) ? 'crit' : /\bbug\b|high|p1|haute/.test(L) ? 'high' : /low|minor|p3|docs|documentation|basse/.test(L) ? 'low' : 'mid';
+  var cat = /\bbug\b|\bfix\b/.test(L) ? 'fix' : /enhancement|feature|nouveaute/.test(L) ? 'feature' : /perf/.test(L) ? 'perf' : /\bui\b|\bux\b|design/.test(L) ? 'ui' : '';
+  var ver = i.milestone && /\d/.test(i.milestone.title || '') ? String(i.milestone.title).slice(0, 20) : '', title = ('#' + i.number + ' ' + i.title).slice(0, 300);
+  var pl = rmPlace(m, i.title + ' ' + labels.join(' ')), nid = rmNewNode(m, pl.id, title, { hasCheckbox: true, checked: !!done });
+  var t = { id: 't' + uid(), t: title, nt: ('Issue GitHub ' + (i.html_url || '')).slice(0, 1000), st: done ? 'done' : 'todo', pc: done ? 100 : 0, cat: cat, pr: pr, ver: ver, nid: nid, o: rmMaxO() + 1, ow: 1 };
+  m.tasks.push(t); rmStamp(t);
+}
+function ghBuildMap(r, d) {
+  var kind = ghDetect(r, d), id = 'm' + uid(), pal = theme().palette.length, m = { v: 2, id: id, title: r.name, layout: 'star', rootId: 'root', nodes: {} };
+  newNode(m, 'root', null, r.name, { icon: 'm-git' });
+  function add(parent, spec, lvl, idx) {
+    var nid = 'n' + uid() + Object.keys(m.nodes).length, st = JSON.parse(JSON.stringify(spec.s)); if (lvl === 1) st.pal = idx % pal;
+    newNode(m, nid, parent, spec.t, st, spec.n ? { notes: spec.n } : null); spec.c.forEach(function (c, j) { add(nid, c, lvl + 1, j); });
+  }
+  ghSpec(r, d, kind).forEach(function (b, i) { add('root', b, 1, i); });
+  m.gh = { repo: r.full_name, url: r.html_url, v: ghLatest(d), at: Date.now(), kind: kind.main }; m.upd = Date.now(); m.needsLayout = true;
+  lib.maps[id] = m; openMap(id);
+  var cm = curMap(); cm.tasks = [];
+  d.issues.slice(0, 30).forEach(function (i) { ghTask(cm, i, false); }); d.closed.slice(0, 8).forEach(function (i) { ghTask(cm, i, true); });
+  if (!cm.tasks.length) delete cm.tasks;
+  touch(); render(); if (cm.layout !== 'free') relayout(false); fitScreen(false); resetHistory(); persistSoon(); return { map: cm, kind: kind, tasks: (cm.tasks || []).length };
+}
+/* ── interface ── */
+function ghModal() {
+  var w = h('div', 'ghw'), q = { repos: [], sel: {}, forks: false, f: '' };
+  function lab(t) { return h('label', 'ghl', t); }
+  var ui = h('input', 'in'), ti = h('input', 'in'), st = h('div', 'ghst'), box = h('div', 'ghbox'), go = h('button', 'btn big', 'Charger les dépôts'), fg = h('div', 'ghr');
+  ui.placeholder = 'ex. nom-utilisateur'; ui.value = lib.prefs.ghUser || ''; ui.spellcheck = false; ui.autocomplete = 'off'; ti.type = 'password'; ti.placeholder = 'ghp_… ou github_pat_… (facultatif)'; ti.spellcheck = false; ti.autocomplete = 'off';
+  [ui, ti].forEach(function (i) { i.style.height = '32px'; i.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') load(); if (e.key === 'Escape') cancel(); }); });
+  w.appendChild(lab('Utilisateur ou organisation GitHub')); w.appendChild(ui);
+  w.appendChild(lab('Jeton d’accès personnel (facultatif : dépôts privés, 5 000 requêtes/h au lieu de 60)')); w.appendChild(ti);
+  var note = h('div', 'ghn', 'Le jeton est enregistré dans le Trousseau macOS, jamais dans vos cartes. Lecture seule suffit (dépôts + contenu).'); w.appendChild(note);
+  var forget = h('button', 'ghlink', 'Oublier le jeton'); forget.addEventListener('click', function () { ghTokenSet(''); GH.token = ''; ti.value = ''; ti.placeholder = 'ghp_… (facultatif)'; forget.style.display = 'none'; });
+  forget.style.display = 'none'; w.appendChild(forget);
+  fg.appendChild(go); w.appendChild(fg); w.appendChild(st); w.appendChild(box);
+  var m = modal('Importer depuis GitHub', w, []); m.classList.add('ghm');
+  var bar = m.querySelector('.mbtns'), cbtn = h('button', 'btn big', 'Annuler'), gen = h('button', 'btn big primary', 'Générer les schémas'); bar.appendChild(cbtn); bar.appendChild(gen); gen.disabled = true;
+  function cancel() { if (GH.ctl) GH.ctl.abort(); GH.busy = false; closeModal(); }
+  cbtn.addEventListener('click', cancel);
+  ghTokenGet(function (t) { if (t) { GH.token = t; ti.placeholder = '•••••••• (enregistré dans le Trousseau)'; forget.style.display = ''; } });
+  function say(t, err) { st.textContent = t; st.classList.toggle('err', !!err); }
+  function count() { var n = Object.keys(q.sel).length; gen.disabled = !n || GH.busy; gen.textContent = n ? 'Générer ' + n + ' schéma' + (n > 1 ? 's' : '') : 'Générer les schémas'; }
+  function draw() {
+    box.textContent = ''; if (!q.repos.length) return;
+    var top = h('div', 'ghtop'), f = h('input', 'in'), ck = h('label', 'ghck'), cb = h('input'), all = h('button', 'ghlink', 'Tout cocher'), none = h('button', 'ghlink', 'Aucun');
+    f.placeholder = 'Filtrer…'; f.value = q.f; f.style.height = '28px'; f.addEventListener('input', function () { q.f = f.value; fill(); }); f.addEventListener('keydown', function (e) { e.stopPropagation(); });
+    cb.type = 'checkbox'; cb.checked = q.forks; cb.addEventListener('change', function () { q.forks = cb.checked; fill(); }); ck.appendChild(cb); ck.appendChild(document.createTextNode(' forks et archivés'));
+    var vis = function () { return q.repos.filter(function (r) { return (q.forks || (!r.fork && !r.archived)) && (!q.f || rmNorm(r.full_name + ' ' + (r.description || '')).indexOf(rmNorm(q.f)) >= 0); }); };
+    all.addEventListener('click', function () { vis().slice(0, 12).forEach(function (r) { q.sel[r.full_name] = 1; }); fill(); }); none.addEventListener('click', function () { q.sel = {}; fill(); });
+    top.appendChild(f); top.appendChild(ck); top.appendChild(all); top.appendChild(none); box.appendChild(top);
+    var list = h('div', 'ghlist'); box.appendChild(list);
+    function fill() {
+      list.textContent = ''; var v = vis(); if (!v.length) list.appendChild(h('div', 'ghempty', 'Aucun dépôt.'));
+      v.forEach(function (r) {
+        var row = h('label', 'ghrow'), c = h('input'), a = h('span', 'ghname', r.name); c.type = 'checkbox'; c.checked = !!q.sel[r.full_name];
+        c.addEventListener('change', function () { if (c.checked) { if (Object.keys(q.sel).length >= 12) { c.checked = false; toast('12 dépôts maximum à la fois'); return; } q.sel[r.full_name] = 1; } else delete q.sel[r.full_name]; count(); });
+        row.appendChild(c); row.appendChild(a); if (r.private) row.appendChild(h('em', 'ghbadge', 'privé')); if (r.language) row.appendChild(h('em', 'ghlang', r.language));
+        row.appendChild(h('span', 'ghdesc', (r.description || '').slice(0, 70))); row.appendChild(h('span', 'ghdate', ghFd(r.pushed_at))); list.appendChild(row);
+      }); count();
+    }
+    fill();
+  }
+  function load() {
+    if (GH.busy) return; var u = ui.value.trim().replace(/^https?:\/\/github\.com\//, '').replace(/\/.*$/, ''), tk = ti.value.trim(); if (tk) GH.token = tk;
+    GH.ctl = new AbortController(); GH.busy = true; say('Chargement des dépôts…'); box.textContent = ''; q.repos = []; q.sel = {}; count();
+    ghList(u).then(function (a) {
+      GH.busy = false; q.repos = a; lib.prefs.ghUser = u; persistSoon(); if (tk) { ghTokenSet(tk); ti.value = ''; ti.placeholder = '•••••••• (enregistré dans le Trousseau)'; forget.style.display = ''; }
+      say(a.length + ' dépôt' + (a.length > 1 ? 's' : '') + ' · ≈ 9 requêtes par schéma' + (GH.rate ? ' · ' + GH.rate.left + ' requêtes restantes' : '')); draw();
+    }).catch(function (e) { GH.busy = false; say(e && e.msg ? e.msg : ghErr(e), true); count(); });
+  }
+  go.addEventListener('click', load);
+  gen.addEventListener('click', function () {
+    var todo = q.repos.filter(function (r) { return q.sel[r.full_name]; }); if (!todo.length || GH.busy) return;
+    GH.ctl = new AbortController(); GH.busy = true; gen.disabled = true; go.disabled = true; box.textContent = ''; var pg = h('div', 'ghprog'); box.appendChild(pg); var made = 0, tasks = 0, last = null;
+    function step(i) {
+      if (i >= todo.length) return Promise.resolve();
+      say('Schéma ' + (i + 1) + ' / ' + todo.length + ' : ' + todo[i].name + '…'); var line = h('div', 'ghpl', todo[i].full_name + ' …'); pg.appendChild(line);
+      return ghRepoData(todo[i]).then(function (d) { var res = ghBuildMap(todo[i], d); made++; tasks += res.tasks; last = res; line.textContent = '✓ ' + todo[i].full_name + ' — ' + res.kind.main + (ghLatest(d) ? ' · ' + ghLatest(d) : '') + (res.tasks ? ' · ' + res.tasks + ' tâches' : ''); return step(i + 1); });
+    }
+    step(0).then(function () { GH.busy = false; closeModal(); toast(made + ' schéma' + (made > 1 ? 's' : '') + ' créé' + (made > 1 ? 's' : '') + (tasks ? ' · ' + tasks + ' tâches dans le Suivi' : '')); })
+      .catch(function (e) { GH.busy = false; go.disabled = false; say((made ? made + ' schéma(s) créé(s). ' : '') + (e && e.msg ? e.msg : ghErr(e)), true); if (made) refreshChrome(); });
+  });
+  ui.focus();
+}

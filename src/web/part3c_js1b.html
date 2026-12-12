@@ -1,0 +1,132 @@
+var APP_VERSION = '__MF_VERSION__', APP_DEV = 'Lahbib.AI';
+var ICON_BY = {}, EMOJI2KEY = { '🧠': 'bulb', '🎨': 'star', '🔧': 'gear', '⚠': 'warning', '❤': 'heart', '⚙': 'gear', '📈': 'chart', '📖': 'book', '📂': 'folder', '🍃': 'leaf' };
+var ICON_CAT = { bulb:'Essentiels',target:'Essentiels',check:'Essentiels',warning:'Essentiels',flame:'Essentiels',pin:'Essentiels',rocket:'Essentiels',star:'Essentiels',heart:'Essentiels',flag:'Essentiels',clock:'Essentiels',calendar:'Essentiels',mail:'Essentiels',chat:'Essentiels',user:'Essentiels',home:'Essentiels',gear:'Essentiels',info:'Essentiels',bell:'Essentiels',bookmark:'Essentiels',folder:'Essentiels',code:'Tech & IA',chip:'Tech & IA',network:'Tech & IA',sparkle:'Tech & IA',agent:'Tech & IA',agents:'Tech & IA',assistant:'Tech & IA',bolt:'Tech & IA',cloud:'Tech & IA',wallet:'Finance',chart:'Travail',lock:'Travail',music:'Loisirs',book:'Savoir',leaf:'Nature' };
+var ICON_CATS = ['Essentiels','Travail','Communication','Tech & IA','Création','Finance','Voyage','Loisirs','Nature','Santé','Savoir','Symboles'];
+ICON_DEFS.forEach(function (d) { ICON_BY[d[0]] = { label: d[1], emoji: d[2], p: d[4] ? d[3].map(function (x) { return { d: x, fill: true, sw: 0 }; }) : d[3], cat: d[4] || ICON_CAT[d[0]] || 'Essentiels' }; if (d[2]) EMOJI2KEY[d[2]] = d[0]; });
+var ICON_MULT = { s: 1.2, m: 1.5, l: 1.9 };
+function iconParts(d) { return d.p.map(function (p) { return typeof p === 'string' ? { d: p.charAt(0) === '!' ? p.slice(1) : p, eo: p.charAt(0) === '!', fill: true, sw: .8 } : p; }); }
+function flatIcon(key, color, px) {
+  var d = ICON_BY[key]; if (!d) return null;
+  var NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), vb = d.vb || [0, 0, 24, 24];
+  s.setAttribute('viewBox', vb.join(' ')); s.setAttribute('class', 'fi'); s.setAttribute('width', px); s.setAttribute('height', px);
+  iconParts(d).forEach(function (p) {
+    var e = document.createElementNS(NS, 'path'); e.setAttribute('d', p.d); e.setAttribute('fill', p.fill ? color : 'none'); e.setAttribute('stroke', p.sw ? color : 'none');
+    if (p.sw) { e.setAttribute('stroke-width', p.sw); e.setAttribute('stroke-linejoin', 'round'); e.setAttribute('stroke-linecap', 'round'); }
+    if (p.eo) e.setAttribute('fill-rule', 'evenodd'); if (p.m) e.setAttribute('transform', 'matrix(' + p.m.join(' ') + ')'); if (p.o) e.setAttribute('opacity', p.o); s.appendChild(e);
+  });
+  return s;
+}
+function drawFlatIcon(c, key, x, y, px, color) {
+  var d = ICON_BY[key]; if (!d) return; var vb = d.vb || [0, 0, 24, 24], k = px / Math.max(vb[2], vb[3]);
+  c.save(); c.translate(x + (px - vb[2] * k) / 2 - vb[0] * k, y + (px - vb[3] * k) / 2 - vb[1] * k); c.scale(k, k); c.fillStyle = color; c.strokeStyle = color; c.lineJoin = 'round'; c.lineCap = 'round';
+  iconParts(d).forEach(function (p) {
+    var pa = new Path2D(p.d); c.save(); if (p.m) c.transform(p.m[0], p.m[1], p.m[2], p.m[3], p.m[4], p.m[5]); if (p.o) c.globalAlpha = p.o;
+    if (p.fill) c.fill(pa, p.eo ? 'evenodd' : 'nonzero'); if (p.sw) { c.lineWidth = p.sw; c.stroke(pa); } c.restore();
+  });
+  c.restore();
+}
+/* icônes importées (SVG de l'utilisateur) : validées puis stockées dans la bibliothèque */
+function cleanIconDef(d) {
+  if (!d || typeof d !== 'object' || !Array.isArray(d.p) || !Array.isArray(d.vb) || d.vb.length !== 4) return null;
+  var vb = d.vb.map(Number); if (!vb.every(isFinite) || vb[2] <= 0 || vb[3] <= 0 || vb[2] > 100000 || vb[3] > 100000) return null;
+  var p = [];
+  d.p.slice(0, 300).forEach(function (q) {
+    if (!q || typeof q.d !== 'string' || q.d.length > 60000 || !/^[MmZzLlHhVvCcSsQqTtAa0-9eE.,+\-\s]*$/.test(q.d)) return;
+    var o = { d: q.d }; if (q.eo) o.eo = true; o.fill = q.fill !== false; var sw = Number(q.sw); o.sw = isFinite(sw) && sw > 0 ? Math.min(sw, 200) : 0;
+    if (Array.isArray(q.m) && q.m.length === 6 && q.m.every(function (x) { return isFinite(x); })) o.m = q.m.map(Number);
+    var op = Number(q.o); if (isFinite(op) && op >= 0 && op < 1) o.o = op;
+    if (o.fill || o.sw) p.push(o);
+  });
+  return p.length ? { label: String(d.label || 'Icône').slice(0, 40), vb: vb, p: p } : null;
+}
+function registerIcons(map) { Object.keys(map).forEach(function (k) { var d = map[k]; ICON_BY[k] = { label: d.label, emoji: '', p: d.p, vb: d.vb, custom: true }; }); }
+var SHAPES = ['rounded', 'pill', 'box', 'ellipse', 'underline'], LSTYLES = ['curve', 'straight', 'elbow', 'dashed'], LAYOUTS = ['star', 'tree', 'org', 'free'];
+var BAR_H = 78, INSP_W = 292;
+
+/* ═══ Modèle de données ═══ */
+function newNode(map, id, parentId, text, st, extra) {
+  var n = { id: id, parentId: parentId, text: text, x: 0, y: 0, collapsed: false, notes: '', showNoteInline: false, style: st || {} };
+  if (extra) for (var k in extra) n[k] = extra[k];
+  map.nodes[id] = n; return n;
+}
+function createDemoMap() {
+  var m = { v: 2, id: 'm' + uid(), title: 'Lancement produit 2026', layout: 'star', rootId: 'root', nodes: {} };
+  newNode(m, 'root', null, 'Lancement produit 2026', { icon: 'rocket' }, { notes: 'Vision : une expérience fluide, rapide et élégante.' });
+  newNode(m, 'd', 'root', 'Design & expérience', { icon: 'star', pal: 1 }, { notes: 'Priorité à la lisibilité et à la sobriété.', showNoteInline: true });
+  newNode(m, 'd1', 'd', 'Maquettes haute fidélité', { hasCheckbox: true, checked: true });
+  newNode(m, 'd2', 'd', 'Tests utilisateurs', { hasCheckbox: true });
+  newNode(m, 'd3', 'd', 'Mode clair et sombre', { hasCheckbox: true, checked: true });
+  newNode(m, 't', 'root', 'Architecture technique', { icon: 'gear', pal: 2 }, { notes: 'Données 100 % locales, sauvegarde instantanée.' });
+  newNode(m, 't1', 't', 'Application macOS native', { hasCheckbox: true, checked: true });
+  newNode(m, 't2', 't', 'Export PNG HD et Markdown', { hasCheckbox: true, checked: true });
+  newNode(m, 't3', 't', 'Synchronisation iCloud', { hasCheckbox: true });
+  newNode(m, 's', 'root', 'Stratégie & croissance', { icon: 'target', pal: 3 });
+  newNode(m, 's1', 's', 'Bêta privée', { hasCheckbox: true });
+  newNode(m, 's2', 's', 'Retours des premiers utilisateurs');
+  newNode(m, 'i', 'root', 'Idées en vrac', { icon: 'bulb', pal: 0, shape: 'underline' }, { notes: 'Astuce : Tab crée une sous-idée, Entrée un nœud frère.' });
+  return m;
+}
+var CLEAN = {
+  fill: isHex, stroke: isHex, color: isHex, accent: isHex,
+  pal: function (v) { return isFinite(v) && v >= 0; },
+  shape: function (v) { return SHAPES.indexOf(v) >= 0; },
+  borderWidth: function (v) { return isFinite(v) && v >= 0 && v <= 8; },
+  borderStyle: function (v) { return v === 'solid' || v === 'dashed' || v === 'dotted'; },
+  icon: function (v) { return typeof v === 'string' && v.length <= 12; },
+  iconColor: isHex, iconSize: function (v) { return v === 's' || v === 'm' || v === 'l'; }, iconBadge: function (v) { return typeof v === 'boolean'; },
+  hasCheckbox: function (v) { return typeof v === 'boolean'; }, checked: function (v) { return typeof v === 'boolean'; },
+  font: function (v) { return !!FONTS[v]; }, fontSize: function (v) { return isFinite(v) && v >= 8 && v <= 72; },
+  bold: function (v) { return typeof v === 'boolean'; }, italic: function (v) { return typeof v === 'boolean'; },
+  underline: function (v) { return typeof v === 'boolean'; }, strike: function (v) { return typeof v === 'boolean'; },
+  align: function (v) { return v === 'left' || v === 'center' || v === 'right'; },
+  lineWidth: function (v) { return isFinite(v) && v >= .5 && v <= 12; },
+  lineStyle: function (v) { return LSTYLES.indexOf(v) >= 0; }, lineAnim: function (v) { return v === 'flow'; }
+};
+function cleanStyle(s) { var o = {}; if (s && typeof s === 'object') for (var k in CLEAN) if (s[k] !== undefined && s[k] !== null && CLEAN[k](s[k])) o[k] = s[k]; if (o.icon && !ICON_BY[o.icon] && EMOJI2KEY[o.icon]) o.icon = EMOJI2KEY[o.icon]; return o; }
+function convertV1(s, isL1) {
+  s = s || {}; var o = {};
+  if (SHAPES.indexOf(s.shape) >= 0) o.shape = s.shape;
+  ['icon', 'hasCheckbox', 'checked', 'bold', 'italic', 'underline', 'strike', 'align'].forEach(function (k) { if (s[k] !== undefined) o[k] = s[k]; });
+  var f = String(s.fontFamily || '');
+  if (/Menlo|Mono|Consolas/i.test(f)) o.font = 'mono'; else if (/Georgia|serif/i.test(f) && !/sans/i.test(f)) o.font = 'serif'; else if (/Trebuchet|Comic/i.test(f)) o.font = 'rounded'; else if (/Impact|Narrow/i.test(f)) o.font = 'condensed';
+  if (s.lineStyle === 'straight' || s.lineStyle === 'elbow') o.lineStyle = s.lineStyle; else if (s.lineStyle === 'dashed') o.lineStyle = 'dashed';
+  if (s.lineAnim === 'flow') o.lineAnim = 'flow';
+  if (isL1 && isHex(s.lineColor)) o.accent = s.lineColor;
+  return cleanStyle(o);
+}
+var IMG_RE = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+\/=]+$/;
+function cleanImg(i) { return i && typeof i.d === 'string' && i.d.length < 3000000 && IMG_RE.test(i.d) && isFinite(i.w) && isFinite(i.h) && i.w >= 1 && i.h >= 1 && i.w <= 4000 && i.h <= 4000 ? { d: i.d, w: +i.w, h: +i.h } : null; }
+function migrateMap(m) {
+  if (!m || typeof m !== 'object' || !m.nodes || typeof m.nodes !== 'object') return null;
+  var ids = Object.keys(m.nodes).filter(function (i) { return m.nodes[i] && typeof m.nodes[i] === 'object'; });
+  if (!ids.length) return null;
+  var v2 = m.v === 2, rootId = m.nodes[m.rootId] ? m.rootId : (ids.filter(function (i) { return !m.nodes[i].parentId; })[0] || ids[0]);
+  var out = { v: 2, id: (typeof m.id === 'string' && m.id) ? m.id : 'm' + uid(), title: String(m.title || 'Carte sans titre').slice(0, 120), layout: LAYOUTS.indexOf(m.layout) >= 0 ? m.layout : (v2 ? 'star' : 'free'), rootId: rootId, nodes: {} };
+  ids.forEach(function (i) {
+    var n = m.nodes[i], p = n.parentId && m.nodes[n.parentId] && n.parentId !== i ? String(n.parentId) : null;
+    if (i === rootId) p = null; else if (!p) p = rootId;
+    out.nodes[i] = { id: i, parentId: p, text: String(n.text == null ? '' : n.text), x: isFinite(n.x) ? +n.x : 0, y: isFinite(n.y) ? +n.y : 0, collapsed: !!n.collapsed, notes: typeof n.notes === 'string' ? n.notes : '', showNoteInline: !!n.showNoteInline,
+      style: v2 ? cleanStyle(n.style) : convertV1(n.style, p === rootId && i !== rootId) };
+    var im = cleanImg(n.img); if (im) out.nodes[i].img = im;
+  });
+  if (isFinite(m.upd) && m.upd > 0) out.upd = +m.upd; if (m.needsLayout) out.needsLayout = true;
+  var tks = cleanTasks(m.tasks); if (tks.length) out.tasks = tks; if (typeof m.rmHub === 'string' && out.nodes[m.rmHub]) out.rmHub = m.rmHub;
+  if (m.gh && typeof m.gh === 'object') out.gh = { repo: String(m.gh.repo || '').slice(0, 140), url: String(m.gh.url || '').slice(0, 300), v: String(m.gh.v || '').slice(0, 40), at: isFinite(m.gh.at) ? +m.gh.at : 0, kind: String(m.gh.kind || '').slice(0, 40) };
+  ids.forEach(function (i) { var g = 0, c = out.nodes[i]; while (c && c.parentId && g++ < 1000) c = out.nodes[c.parentId]; if (g >= 1000) out.nodes[i].parentId = rootId; });
+  var pi = 0; ids.forEach(function (i) { var n = out.nodes[i]; if (n.parentId === rootId && i !== rootId) { if (n.style.pal === undefined && !n.style.accent) n.style.pal = pi; pi++; } });
+  return out;
+}
+function defaultPrefs() { return { theme: 'auto', grid: true, anim: true, inspector: true, mini: true, splash: true, splashSound: false, rmSync: true }; }
+function loadLib() {
+  var raw = Platform.load(), l = null, lib = { v: 2, currentMapId: null, maps: {}, prefs: defaultPrefs(), icons: {}, tabs: [], del: {} };
+  if (raw) { try { l = JSON.parse(raw); } catch (e) { l = null; } }
+  if (l && l.maps && typeof l.maps === 'object') {
+    Object.keys(l.maps).forEach(function (k) { var m = migrateMap(l.maps[k]); if (m) lib.maps[m.id] = m; });
+    if (l.prefs) for (var k in lib.prefs) if (l.prefs[k] !== undefined) lib.prefs[k] = l.prefs[k];
+    if (l.icons && typeof l.icons === 'object') Object.keys(l.icons).slice(0, 200).forEach(function (k) { if (/^u:[a-z0-9]{1,10}$/.test(k)) { var d = cleanIconDef(l.icons[k]); if (d) lib.icons[k] = d; } });
+    if (l.del && typeof l.del === 'object') Object.keys(l.del).forEach(function (k) { if (isFinite(l.del[k])) lib.del[k] = +l.del[k]; });
+    registerIcons(lib.icons);
+    var ks = Object.keys(lib.maps); if (ks.length) { lib.currentMapId = lib.maps[l.currentMapId] ? l.currentMapId : ks[0]; if (Array.isArray(l.tabs)) lib.tabs = l.tabs.filter(function (t) { return lib.maps[t]; }); return lib; }
+  }
+  var d = createDemoMap(); lib.maps[d.id] = d; lib.currentMapId = d.id; return lib;
+}

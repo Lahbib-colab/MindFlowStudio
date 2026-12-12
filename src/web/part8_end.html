@@ -1,0 +1,27 @@
+/* ═══ Démarrage ═══ */
+function wire() {
+  Array.prototype.forEach.call(document.querySelectorAll('[data-i]'), function (e) { e.appendChild(icon(e.dataset.i)); });
+  $('mapBtn').onclick = mapMenu; $('exportBtn').onclick = exportMenu; $('prefsBtn').onclick = prefsMenu; $('inspBtn').onclick = toggleInspector;
+  $('undoBtn').onclick = undo; $('redoBtn').onclick = redo; $('findBtn').onclick = openSearch; $('qClose').onclick = closeSearch; $('qNext').onclick = function () { gotoMatch(1); }; $('qPrev').onclick = function () { gotoMatch(-1); };
+  $('q').addEventListener('input', function (e) { S.query = e.target.value; runSearch(); }); $('q').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); gotoMatch(e.shiftKey ? -1 : 1); } });
+  Array.prototype.forEach.call(document.querySelectorAll('#layoutSeg button'), function (b) { b.onclick = function () { setLayout(b.dataset.layout); }; });
+  $('zIn').onclick = function () { cmd('zoomIn'); }; $('zOut').onclick = function () { cmd('zoomOut'); }; $('zFit').onclick = function () { fitScreen(true); }; $('zoomv').onclick = function () { cmd('zoomReset'); };
+  $('qaChild').onclick = function () { addChild(); }; $('qaSib').onclick = function () { addSibling(); }; $('qaEdit').onclick = function () { if (S.sel) startEdit(S.sel); }; $('qaDel').onclick = function () { deleteNode(); };
+  $('mback').addEventListener('mousedown', function (e) { if (e.target === $('mback')) closeModal(); });
+  $('file').addEventListener('change', function (e) { var f = e.target.files[0]; if (!f) return; var r = new FileReader(); r.onload = function (ev) { importText(ev.target.result, f.name); }; r.readAsText(f); e.target.value = ''; });
+  window.addEventListener('resize', function () { positionQuick(); });
+  window.addEventListener('beforeunload', flush);
+  var mq = window.matchMedia && matchMedia('(prefers-color-scheme: dark)'), fn = function () { if (!(lib.prefs.theme && THEMES[lib.prefs.theme])) { applyTheme(); render(); } };
+  if (mq) { if (mq.addEventListener) mq.addEventListener('change', fn); else if (mq.addListener) mq.addListener(fn); }
+}
+function boot() {
+  initSplash(); wire(); initInspector(); initPointer(); initExtras(); initRoadmap(); initCable(); setTimeout(upAutoCheck, 5000); applyTheme();
+  if (typeof window.__MF_REMOTE__ === 'string' && window.__MF_REMOTE__) mergeLib(window.__MF_REMOTE__);
+  ensureTabs(); if (!lib.maps[lib.currentMapId]) lib.currentMapId = lib.tabs[0] || Object.keys(lib.maps)[0];
+  openMap(lib.currentMapId); post({ type: 'ready' });
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();
+</script>
+</body>
+</html>

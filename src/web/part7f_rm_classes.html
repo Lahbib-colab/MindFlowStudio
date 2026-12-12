@@ -1,0 +1,70 @@
+/* ═══ Suivi — rangement intelligent des nœuds par classe (Développement / Système / Web, React, iOS…) ═══ */
+var RM_TOP = {
+  dev: { label: 'Développement', syn: ['developpement', 'development', 'dev', 'programmation'] },
+  sys: { label: 'Système', syn: ['systeme', 'system', 'infra', 'infrastructure'] },
+  des: { label: 'Design', syn: ['design', 'ui', 'ux', 'interface', 'maquettes'] },
+  doc: { label: 'Documentation', syn: ['documentation', 'docs', 'doc', 'contenu'] },
+  qa: { label: 'Tests & Qualité', syn: ['tests', 'test', 'qualite', 'qa'] },
+  mkt: { label: 'Marketing', syn: ['marketing', 'communication', 'lancement', 'promotion'] }
+};
+var RM_SUBS = [
+  { k: 'react', top: 'dev', label: 'React', plat: 1, syn: ['react', 'reactjs', 'next', 'nextjs'], kw: ['react', 'jsx', 'next.js', 'nextjs', 'redux'] },
+  { k: 'ios', top: 'dev', label: 'iOS (IPA)', plat: 1, syn: ['ios', 'ipa', 'iphone', 'ipad'], kw: ['ios', 'ipa', 'iphone', 'ipad', 'swift', 'swiftui', 'xcode', 'testflight', 'app store', 'uikit'] },
+  { k: 'mac', top: 'dev', label: 'macOS', plat: 1, syn: ['macos', 'mac', 'appkit'], kw: ['macos', 'mac os', 'appkit', 'dmg', 'cocoa', 'wkwebview'] },
+  { k: 'android', top: 'dev', label: 'Android', plat: 1, syn: ['android'], kw: ['android', 'apk', 'kotlin', 'gradle', 'play store'] },
+  { k: 'web', top: 'dev', label: 'Web (HTML / CSS / JS)', plat: 1, syn: ['web', 'webapp', 'web app', 'html', 'site web', 'front', 'frontend', 'pwa'], kw: ['html', 'css', 'javascript', 'js', 'webapp', 'web app', 'pwa', 'frontend', 'front-end', 'site web', 'navigateur', 'dom', 'responsive', 'page web'] },
+  { k: 'api', top: 'dev', label: 'Backend / API', plat: 1, syn: ['backend', 'api', 'back-end'], kw: ['api', 'backend', 'back-end', 'endpoint', 'node', 'express', 'django', 'flask', 'php', 'graphql', 'rest', 'webhook'] },
+  { k: 'script', top: 'dev', label: 'Scripts & outils', syn: ['scripts', 'script', 'outils'], kw: ['script', 'cli', 'bash', 'python', 'automatisation', 'build', 'pipeline'] },
+  { k: 'infra', top: 'sys', label: 'Serveur & déploiement', syn: ['serveur', 'deploiement', 'hebergement', 'infra'], kw: ['serveur', 'deploy', 'deploiement', 'docker', 'hebergement', 'dns', 'vpn', 'reseau', 'nginx', 'linux', 'cloud', 'vps'] },
+  { k: 'sec', top: 'sys', label: 'Sécurité', syn: ['securite', 'security'], kw: ['securite', 'chiffrement', 'ssl', 'tls', 'mot de passe', 'token', 'auth', 'permission', 'vulnerabilite', 'rgpd'] },
+  { k: 'data', top: 'sys', label: 'Données', syn: ['donnees', 'data', 'base de donnees', 'bdd'], kw: ['base de donnees', 'bdd', 'sql', 'sqlite', 'sauvegarde', 'backup', 'migration', 'stockage', 'donnees', 'json'] },
+  { k: 'perf', top: 'sys', label: 'Performance', syn: ['performance', 'perf', 'performances'], kw: ['performance', 'perf', 'optimis', 'lent', 'memoire', 'cache', 'fps', 'latence'] },
+  { k: 'ui', top: 'des', label: 'Interface UI / UX', syn: ['ui', 'ux', 'interface'], kw: ['ui', 'ux', 'design', 'maquette', 'icone', 'logo', 'couleur', 'theme', 'animation', 'typographie', 'interface', 'dark mode'] },
+  { k: 'doc', top: 'doc', label: '', kw: ['documentation', 'readme', 'doc', 'notice', 'tutoriel', 'traduction', 'aide', 'lisez'] },
+  { k: 'qa', top: 'qa', label: '', kw: ['test', 'tests', 'qa', 'recette', 'regression', 'verifier'] },
+  { k: 'mkt', top: 'mkt', label: '', kw: ['marketing', 'lancement', 'communication', 'reseaux sociaux', 'promo', 'seo', 'publicite', 'newsletter', 'presse'] },
+  { k: 'devgen', top: 'dev', label: '', kw: ['bug', 'fix', 'correct', 'feature', 'fonction', 'refactor', 'crash', 'erreur', 'code', 'import', 'export'] }
+];
+function rmNorm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+function rmEsc(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+function rmHits(txt, kws) {
+  var c = 0; kws.forEach(function (k) { if (new RegExp('(^|[^a-z0-9])' + rmEsc(k) + (k.length <= 3 ? '($|[^a-z0-9])' : '')).test(txt)) c += k.length > 3 ? 2 : 1; }); return c;
+}
+/* type de projet : plateforme dominante d'après le titre et le contenu de la carte */
+function rmProfile(m) {
+  var txt = rmNorm(m.title + ' ' + Object.keys(m.nodes).slice(0, 600).map(function (i) { return rmLabel(m.nodes[i]); }).join(' \n ')), best = null, bs = 1;
+  RM_SUBS.forEach(function (s) { if (!s.plat) return; var c = rmHits(txt, s.kw); if (c > bs) { bs = c; best = s.k; } }); return best;
+}
+function rmClassify(text, m) {
+  var txt = rmNorm(text), best = null, bs = 0;
+  RM_SUBS.forEach(function (s) { var c = rmHits(txt, s.kw); if (c > bs) { bs = c; best = s; } });
+  if (!best) return null; var r = { top: best.top, sub: best.label ? best : null };
+  if (r.top === 'dev' && !r.sub) { var pf = rmProfile(m); if (pf) r.sub = RM_SUBS.filter(function (s) { return s.k === pf; })[0]; }
+  return r;
+}
+function rmDepth(m, id) { var d = 0, n = m.nodes[id]; while (n && n.parentId && d < 60) { d++; n = m.nodes[n.parentId]; } return d; }
+function rmFindNode(m, syn, underId) {
+  var taken = {}; (m.tasks || []).forEach(function (t) { if (t.nid) taken[t.nid] = 1; }); var pool = underId ? descendants(underId) : Object.keys(m.nodes), best = null, bd = 1e9;
+  pool.forEach(function (i) {
+    var n = m.nodes[i]; if (!n || i === m.rootId || taken[i] || (m.rmHub && i === m.rmHub)) return; var l = rmNorm(rmLabel(n)).trim(); if (l.length > 40) return;
+    if (!syn.some(function (s) { return l === s || (s.length > 2 && new RegExp('(^|[^a-z0-9])' + rmEsc(s) + '($|[^a-z0-9])').test(l)); })) return;
+    var d = rmDepth(m, i); if (d < bd) { bd = d; best = i; }
+  }); return best;
+}
+function rmEnsure(m, parentId, label) {
+  var f = kids(parentId).filter(function (i) { return rmNorm(rmLabel(m.nodes[i])).trim() === rmNorm(label); })[0]; return f || rmNewNode(m, parentId, label, {});
+}
+/* renvoie { id: nœud parent, path: [..] } : réutilise les nœuds existants de la carte (« Développement », « Webapp »…) sinon les crée sous « Roadmap » */
+function rmPlace(m, text) {
+  var c = rmClassify(text, m); if (!c) { var h0 = rmHub(m); return { id: h0, path: ['Roadmap'] }; }
+  var top = RM_TOP[c.top], id = rmFindNode(m, top.syn), path = [top.label];
+  if (!id) id = rmEnsure(m, rmHub(m), top.label);
+  if (c.sub) { var sid = rmFindNode(m, c.sub.syn, id); if (!sid) sid = rmEnsure(m, id, c.sub.label); id = sid; path.push(rmLabel(m.nodes[id])); }
+  return { id: id, path: path };
+}
+function rmTidy() {
+  var m = curMap(), n = 0, own = (m.tasks || []).filter(function (t) { return rmOwn(m, t); });
+  if (!own.length) { toast('Aucune tâche créée par le suivi à ranger'); return; }
+  own.forEach(function (t) { var nd = m.nodes[t.nid], pl = rmPlace(m, t.t); if (nd.parentId !== pl.id && reparentRaw(m, nd.id, pl.id)) n++; });
+  rmRelayout(m); if (n) { rmCommit(true); toast(n + ' nœud' + (n > 1 ? 's rangés' : ' rangé') + ' par classe'); } else toast('Déjà rangé');
+}

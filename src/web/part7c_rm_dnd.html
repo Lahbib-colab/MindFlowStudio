@@ -1,0 +1,54 @@
+/* ═══ Suivi — glisser-déposer par pointeur (Tableau + Kanban), déplacement de tâche, confettis ═══ */
+var DR = null;
+function rmDragInit(el, t, ok) {
+  el.addEventListener('pointerdown', function (e) {
+    if (e.button || DR || !ok(e.target)) return; rmFlush();
+    DR = { t: t, el: el, x: e.clientX, y: e.clientY, on: false, tgt: null, gh: null, line: null, zone: null };
+    document.addEventListener('pointermove', rmDragMove); document.addEventListener('pointerup', rmDragEnd); document.addEventListener('pointercancel', rmDragStop); document.addEventListener('keydown', rmDragKey, true);
+  });
+}
+function rmDragKey(e) { if (e.key === 'Escape') { e.stopPropagation(); rmDragStop(); } }
+function rmDragMove(e) {
+  if (!DR) return;
+  if (!DR.on) {
+    if (Math.abs(e.clientX - DR.x) + Math.abs(e.clientY - DR.y) < 6) return; DR.on = true;
+    var r = DR.el.getBoundingClientRect(), g = DR.el.cloneNode(true); g.classList.add('rm-ghost'); g.style.width = r.width + 'px'; DR.ox = e.clientX - r.left; DR.oy = e.clientY - r.top;
+    document.body.appendChild(g); DR.gh = g; DR.el.classList.add('rm-dragsrc'); document.body.classList.add('rm-dragging'); DR.line = h('div', 'rm-dropline'); try { document.activeElement.blur(); } catch (x) {}
+  }
+  DR.gh.style.transform = 'translate(' + Math.round(e.clientX - DR.ox) + 'px,' + Math.round(e.clientY - DR.oy) + 'px)';
+  var rd = $('roadmap'), rr = rd.getBoundingClientRect(); if (e.clientY < rr.top + 60) rd.scrollTop -= 14; else if (e.clientY > rr.bottom - 60) rd.scrollTop += 14;
+  var under = document.elementFromPoint(e.clientX, e.clientY), zone = under && under.closest ? under.closest('[data-drop]') : null;
+  if (DR.zone && DR.zone !== zone) DR.zone.classList.remove('rm-dropon'); DR.zone = zone;
+  if (!zone) { DR.tgt = null; if (DR.line.parentNode) DR.line.parentNode.removeChild(DR.line); return; }
+  zone.classList.add('rm-dropon');
+  var box = zone.querySelector('.rm-rows, .rm-kcards'), sib = null;
+  Array.prototype.some.call(box.children, function (c) { if (!c.dataset.tid || c === DR.el) return false; var q = c.getBoundingClientRect(); if (e.clientY < q.top + q.height / 2) { sib = c; return true; } return false; });
+  box.insertBefore(DR.line, sib); DR.tgt = { st: zone.dataset.drop, before: sib ? sib.dataset.tid : null };
+}
+function rmDragStop() {
+  document.removeEventListener('pointermove', rmDragMove); document.removeEventListener('pointerup', rmDragEnd); document.removeEventListener('pointercancel', rmDragStop); document.removeEventListener('keydown', rmDragKey, true);
+  if (DR) { if (DR.gh && DR.gh.parentNode) DR.gh.parentNode.removeChild(DR.gh); if (DR.line && DR.line.parentNode) DR.line.parentNode.removeChild(DR.line); if (DR.zone) DR.zone.classList.remove('rm-dropon'); DR.el.classList.remove('rm-dragsrc'); }
+  document.body.classList.remove('rm-dragging'); DR = null;
+}
+function rmDragEnd() { var d = DR; rmDragStop(); if (d && d.on && d.tgt) rmMoveTask(d.t, d.tgt.st, d.tgt.before); }
+/* change le statut et/ou la position d'une tâche : une seule entrée d'historique (⌘Z) */
+function rmMoveTask(t, st, beforeTid) {
+  var m = curMap(), old = t.st, ids = function (l) { return l.map(function (x) { return x.id; }); };
+  var orig = ids((m.tasks || []).filter(function (x) { return x.st === old; }).sort(function (a, b) { return a.o - b.o; })).join();
+  var list = (m.tasks || []).filter(function (x) { return x.st === st && x !== t; }).sort(function (a, b) { return a.o - b.o; });
+  var idx = beforeTid ? ids(list).indexOf(beforeTid) : -1; if (idx < 0) idx = list.length;
+  var fut = list.slice(); fut.splice(idx, 0, t); if (st === old && ids(fut).join() === orig) return;
+  if (st !== old) rmApplyStatus(t, st);
+  fut.forEach(function (x, i) { x.o = i + 1; });
+  RM.flash = t.id; if (st === 'done' && st !== old) RM.conf = t.id;
+  rmCommit(true);
+}
+function rmConfetti(el) {
+  var a = el.querySelector('.rm-st') || el, r = a.getBoundingClientRect(), box = h('div', 'rm-conf'), cols = ['#2fb67c', '#f2a33a', '#5b6cf0', '#8b5cf0', '#ff6b8b', '#22b8cf'];
+  box.style.left = (r.left + Math.min(r.width, 90) / 2) + 'px'; box.style.top = (r.top + r.height / 2) + 'px';
+  for (var i = 0; i < 22; i++) {
+    var p = h('i'), ang = Math.random() * Math.PI * 2, dist = 40 + Math.random() * 70; p.style.background = cols[i % cols.length];
+    box.appendChild(p); p.animate([{ transform: 'translate(0,0) rotate(0)', opacity: 1 }, { transform: 'translate(' + Math.cos(ang) * dist + 'px,' + (Math.sin(ang) * dist + 38) + 'px) rotate(' + (Math.random() * 720 - 360) + 'deg)', opacity: 0 }], { duration: 750 + Math.random() * 450, easing: 'cubic-bezier(.15,.8,.3,1)', fill: 'forwards' });
+  }
+  document.body.appendChild(box); setTimeout(function () { if (box.parentNode) box.parentNode.removeChild(box); }, 1400);
+}
