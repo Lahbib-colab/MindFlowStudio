@@ -1,0 +1,37 @@
+name: Release macOS
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version (ex. 2.5.2)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version
+        id: v
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then V="${GITHUB_REF_NAME#v}"; else V="${{ github.event.inputs.version }}"; fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+      - name: Build (universel arm64 + x86_64)
+        run: tools/build_mac.sh "${{ steps.v.outputs.version }}" "${{ github.run_number }}"
+      - name: Publier la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v${{ steps.v.outputs.version }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" out/MindFlow_Studio.dmg --clobber
+          else
+            gh release create "$TAG" out/MindFlow_Studio.dmg --title "MindFlow Studio ${{ steps.v.outputs.version }}" \
+              --notes "App non signée (signature ad hoc) : clic droit > Ouvrir au premier lancement. Les installations existantes se mettent à jour automatiquement."
+          fi
