@@ -411,7 +411,7 @@ static NSString *const kKCService = @"Lahbib.AI.MindFlowStudio.github";
 
 #pragma mark - Mise à jour automatique (GitHub Releases → DMG → remplacement → redémarrage)
 
-static NSURLSession *sUpSession; static NSURLSessionDownloadTask *sUpTask; static NSDictionary *sUpAsset; static BOOL sUpBusy, sUpApplyAfter, sUpApplied; static int sUpLastPct = -1; static NSString *sStage, *sScript, *sWork;
+static NSURLSession *sUpSession; static NSURLSessionDownloadTask *sUpTask; static NSDictionary *sUpAsset; static BOOL sUpBusy, sUpApplyAfter, sUpApplied; static int sUpLastPct = -1; static NSString *sStage, *sScript, *sWork, *sUpDest;
 
 static NSInteger VerCmp(NSString *a, NSString *b) {
     NSArray *(^parts)(NSString *) = ^NSArray *(NSString *v) {
@@ -492,13 +492,27 @@ static NSString *RunTool(NSString *path, NSArray *args, int *status) {
     }] resume];
 }
 
+/// Dossier où installer la mise à jour. Si l'app tourne depuis un emplacement en lecture seule (App Translocation de macOS,
+/// image disque, dossier protégé), on installe dans /Applications, ou à défaut dans ~/Applications, puis on relance cette copie.
+- (NSString *)upDestination {
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSString *bundle = [[NSBundle mainBundle] bundlePath];
+    BOOL translocated = [bundle containsString:@"/AppTranslocation/"] || [bundle hasPrefix:@"/Volumes/"];
+    if ([bundle.pathExtension isEqualToString:@"app"] && !translocated && [fm isWritableFileAtPath:[bundle stringByDeletingLastPathComponent]]) return bundle;
+    NSString *name = [bundle.lastPathComponent.pathExtension isEqualToString:@"app"] && !translocated ? bundle.lastPathComponent : @"MindFlow Studio.app";
+    NSString *sys = [@"/Applications" stringByAppendingPathComponent:name];
+    if ([fm isWritableFileAtPath:@"/Applications"]) return sys;
+    NSString *userApps = [NSHomeDirectory() stringByAppendingPathComponent:@"Applications"];
+    [fm createDirectoryAtPath:userApps withIntermediateDirectories:YES attributes:nil error:nil];
+    if ([fm isWritableFileAtPath:userApps]) return [userApps stringByAppendingPathComponent:name];
+    return nil;
+}
+
 - (void)upInstall {
     if (sUpBusy) return;
     if (!sUpAsset || ![sUpAsset[@"url"] length]) { [self upFail:@"Aucun fichier .dmg dans cette release."]; return; }
-    NSString *bundle = [[NSBundle mainBundle] bundlePath];
-    if (![bundle.pathExtension isEqualToString:@"app"] || ![[NSFileManager defaultManager] isWritableFileAtPath:[bundle stringByDeletingLastPathComponent]]) {
-        [self upFail:@"Dossier de l’app non modifiable : placez MindFlow Studio dans Applications puis réessayez."]; return;
-    }
+    sUpDest = [self upDestination];
+    if (!sUpDest) { [self upFail:@"Impossible de trouver un dossier d’installation modifiable."]; return; }
     if (sStage) { if (sUpApplyAfter) [self upApply:YES]; return; }
     sUpBusy = YES; sUpLastPct = -1;
     [self upProgress:@"download" pct:0 msg:@"Connexion…"];
@@ -512,7 +526,7 @@ static NSString *RunTool(NSString *path, NSArray *args, int *status) {
     [self upProgress:@"restart" pct:50 msg:@"Enregistrement puis redémarrage…"];
     [self runJS:@"try{MF.flush()}catch(e){}"];
     NSTask *t = [[NSTask alloc] init]; t.launchPath = @"/bin/sh";
-    t.arguments = @[@"-c", @"nohup /bin/sh \"$0\" \"$1\" \"$2\" \"$3\" \"$4\" \"$5\" >/dev/null 2>&1 &", sScript, [NSString stringWithFormat:@"%d", getpid()], sStage, [[NSBundle mainBundle] bundlePath], sWork, reopen ? @"open" : @"quiet"];
+    t.arguments = @[@"-c", @"nohup /bin/sh \"$0\" \"$1\" \"$2\" \"$3\" \"$4\" \"$5\" >/dev/null 2>&1 &", sScript, [NSString stringWithFormat:@"%d", getpid()], sStage, sUpDest ?: [[NSBundle mainBundle] bundlePath], sWork, reopen ? @"open" : @"quiet"];
     @try { [t launch]; } @catch (NSException *e) { sUpApplied = NO; [self upFail:@"Impossible de lancer le remplacement."]; return; }
     if (!reopen) return;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self upProgress:@"restart" pct:100 msg:@"Redémarrage…"]; [NSApp terminate:nil]; });
@@ -567,7 +581,7 @@ static NSString *RunTool(NSString *path, NSArray *args, int *status) {
         if (st != 0 || ![ni[@"CFBundleIdentifier"] isEqualToString:myId]) { [self upFail:@"La mise à jour téléchargée n’est pas valide."]; return; }
         [self upProgress:@"install" pct:80 msg:@"Préparation du remplacement…"];
         NSString *script = [work stringByAppendingPathComponent:@"swap.sh"];
-        NSString *sh = @"#!/bin/sh\nPID=$1; NEW=\"$2\"; DST=\"$3\"; BAK=\"$DST.old-update\"; WORK=\"$4\"\ni=0; while kill -0 $PID 2>/dev/null && [ $i -lt 150 ]; do sleep 0.2; i=$((i+1)); done\nrm -rf \"$BAK\"\nif mv \"$DST\" \"$BAK\"; then\n  if ditto \"$NEW\" \"$DST\"; then xattr -dr com.apple.quarantine \"$DST\" 2>/dev/null; rm -rf \"$BAK\"; else rm -rf \"$DST\"; mv \"$BAK\" \"$DST\"; fi\nfi\n[ \"$5\" = open ] && open \"$DST\"\nrm -rf \"$WORK\"\n";
+        NSString *sh = @"#!/bin/sh\nPID=$1; NEW=\"$2\"; DST=\"$3\"; BAK=\"$DST.old-update\"; WORK=\"$4\"\ni=0; while kill -0 $PID 2>/dev/null && [ $i -lt 150 ]; do sleep 0.2; i=$((i+1)); done\nmkdir -p \"$(dirname \"$DST\")\"\nHAD=0\nif [ -e \"$DST\" ]; then HAD=1; rm -rf \"$BAK\"; mv \"$DST\" \"$BAK\" || HAD=2; fi\nif [ $HAD != 2 ]; then\n  if ditto \"$NEW\" \"$DST\"; then xattr -dr com.apple.quarantine \"$DST\" 2>/dev/null; rm -rf \"$BAK\"; else rm -rf \"$DST\"; [ $HAD = 1 ] && mv \"$BAK\" \"$DST\"; fi\nfi\n[ \"$5\" = open ] && open \"$DST\"\nrm -rf \"$WORK\"\n";
         [sh writeToFile:script atomically:YES encoding:NSUTF8StringEncoding error:nil];
         [self upProgress:@"install" pct:100 msg:@"Prêt"];
         // 3) Mise à jour prête : remplacement immédiat (si demandé) ou au prochain redémarrage / à la fermeture
