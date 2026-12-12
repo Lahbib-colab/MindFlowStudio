@@ -6,7 +6,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"; OUT="$ROOT/out"; APPNAME="MindFlow Stu
 [ -n "${1:-}" ] && echo "$1" > "$ROOT/VERSION"; [ -n "${2:-}" ] && echo "$2" > "$ROOT/BUILD"
 VERSION="$(cat "$ROOT/VERSION")"; BUILD="$(cat "$ROOT/BUILD")"
 mkdir -p "$OUT"; bash "$ROOT/tools/mkweb.sh"
-python3 -m pip install --quiet pillow >/dev/null 2>&1 || true
+python3 -c "import PIL" 2>/dev/null || python3 -m pip install --quiet --break-system-packages pillow || python3 -m pip install --quiet --user --break-system-packages pillow
 python3 "$ROOT/tools/make_icon.py" >/dev/null
 clang -arch arm64 -arch x86_64 -mmacosx-version-min=10.15 -fobjc-arc -O2 -Wall -Wno-deprecated-declarations \
   -framework Cocoa -framework WebKit -framework Security "$ROOT"/src/native/AppDelegate.m "$ROOT"/src/native/main.m -o "$OUT/MindFlowStudio"
