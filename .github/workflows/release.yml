@@ -6,8 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version (ex. 2.5.2)'
-        required: true
+        description: 'Version (vide = fichier VERSION)'
+        required: false
+        default: '2.5.2'
 
 permissions:
   contents: write
@@ -20,7 +21,7 @@ jobs:
       - name: Version
         id: v
         run: |
-          if [ "${{ github.event_name }}" = "push" ]; then V="${GITHUB_REF_NAME#v}"; else V="${{ github.event.inputs.version }}"; fi
+          if [ "${{ github.event_name }}" = "push" ]; then V="${GITHUB_REF_NAME#v}"; else V="${{ github.event.inputs.version }}"; [ -z "$V" ] && V="$(cat VERSION)"; fi
           echo "version=$V" >> "$GITHUB_OUTPUT"
       - name: Build (universel arm64 + x86_64)
         run: tools/build_mac.sh "${{ steps.v.outputs.version }}" "${{ github.run_number }}"
