@@ -1,3 +1,8 @@
+NOUVEAUTÉ 2.7 — Liens cliquables et téléchargement des builds
+• Les nœuds peuvent porter des liens (clic droit > Ajouter un lien…). L'import GitHub crée des pastilles « Télécharger » pour les fichiers des releases et les artefacts de build, et des liens vers commits, builds et tickets.
+• Le Suivi affiche le même bouton à côté du nœud lié (Tableau, Kanban, Chronologie).
+• Téléchargements dans le dossier Téléchargements ; dépôts privés via le jeton du Trousseau.
+
 NOUVEAUTÉ 2.5.1 — Mise à jour 100 % en arrière-plan
 • Au démarrage, si une version plus récente existe, elle est téléchargée, vérifiée et préparée en silence (pastille en bas à gauche). Un clic sur « Redémarrer » ou la simple fermeture de l'app l'installe. Aucune page web, aucun glisser-déposer.
 

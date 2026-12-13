@@ -44,6 +44,15 @@ var SHAPES = ['rounded', 'pill', 'box', 'ellipse', 'underline'], LSTYLES = ['cur
 var BAR_H = 78, INSP_W = 292;
 
 /* ═══ Modèle de données ═══ */
+function cleanLinks(a) {
+  var o = []; if (!Array.isArray(a)) return o;
+  a.slice(0, 8).forEach(function (l) {
+    if (!l || typeof l.u !== 'string' || !/^https?:\/\/[^\s]{3,580}$/i.test(l.u)) return;
+    var k = ['dl', 'web', 'issue', 'run'].indexOf(l.k) >= 0 ? l.k : 'web', e = { u: l.u, l: String(l.l || '').slice(0, 70), k: k };
+    if (isFinite(l.s) && l.s > 0) e.s = +l.s; if (typeof l.a === 'string' && /^https:\/\/api\.github\.com\/[^\s]{3,500}$/.test(l.a)) e.a = l.a; if (typeof l.f === 'string' && l.f) e.f = l.f.replace(/[\/\\:]/g, '_').slice(0, 100);
+    o.push(e);
+  }); return o;
+}
 function newNode(map, id, parentId, text, st, extra) {
   var n = { id: id, parentId: parentId, text: text, x: 0, y: 0, collapsed: false, notes: '', showNoteInline: false, style: st || {} };
   if (extra) for (var k in extra) n[k] = extra[k];
@@ -107,7 +116,7 @@ function migrateMap(m) {
     if (i === rootId) p = null; else if (!p) p = rootId;
     out.nodes[i] = { id: i, parentId: p, text: String(n.text == null ? '' : n.text), x: isFinite(n.x) ? +n.x : 0, y: isFinite(n.y) ? +n.y : 0, collapsed: !!n.collapsed, notes: typeof n.notes === 'string' ? n.notes : '', showNoteInline: !!n.showNoteInline,
       style: v2 ? cleanStyle(n.style) : convertV1(n.style, p === rootId && i !== rootId) };
-    var im = cleanImg(n.img); if (im) out.nodes[i].img = im;
+    var im = cleanImg(n.img); if (im) out.nodes[i].img = im; var lks = cleanLinks(n.links); if (lks.length) out.nodes[i].links = lks;
   });
   if (isFinite(m.upd) && m.upd > 0) out.upd = +m.upd; if (m.needsLayout) out.needsLayout = true;
   var tks = cleanTasks(m.tasks); if (tks.length) out.tasks = tks; if (typeof m.rmHub === 'string' && out.nodes[m.rmHub]) out.rmHub = m.rmHub;
@@ -116,7 +125,7 @@ function migrateMap(m) {
   var pi = 0; ids.forEach(function (i) { var n = out.nodes[i]; if (n.parentId === rootId && i !== rootId) { if (n.style.pal === undefined && !n.style.accent) n.style.pal = pi; pi++; } });
   return out;
 }
-function defaultPrefs() { return { theme: 'auto', grid: true, anim: true, inspector: true, mini: true, splash: true, splashSound: false, rmSync: true }; }
+function defaultPrefs() { return { theme: 'auto', grid: true, anim: true, inspector: true, mini: true, splash: true, splashSound: false, rmSync: true, ghUser: '', upRepo: 'Lahbib-colab/MindFlowStudio', upAuto: true, upLast: 0, seenVer: '' }; }
 function loadLib() {
   var raw = Platform.load(), l = null, lib = { v: 2, currentMapId: null, maps: {}, prefs: defaultPrefs(), icons: {}, tabs: [], del: {} };
   if (raw) { try { l = JSON.parse(raw); } catch (e) { l = null; } }

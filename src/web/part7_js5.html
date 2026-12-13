@@ -374,7 +374,7 @@ function syncModal() {
 /* ── Commandes supplémentaires (menus natifs → JS) ── */
 function cmdExtra(name, arg) {
   switch (name) {
-    case 'closeTab': ensureTabs(); if (lib.tabs.length > 1) closeTab(lib.currentMapId); else post({ type: 'closeWindow' }); break;
+    case 'closeTab': ensureTabs(); if (lib.tabs.length > 1) closeTab(lib.currentMapId); else toast('Dernier onglet : ⇧⌘W pour fermer la fenêtre'); break;
     case 'nextTab': stepTab(1); break; case 'prevTab': stepTab(-1); break;
     case 'exportPDF': exportPDF(); break; case 'exportPPTX': exportPPTX(); break;
     case 'importSvg': $('svgfile').click(); break; case 'syncModal': syncModal(); break;

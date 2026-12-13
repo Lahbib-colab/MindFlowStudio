@@ -160,12 +160,38 @@ static NSString *StrOrNil(id v) { return [v isKindOfClass:[NSString class]] ? v 
     _syncDir = [[NSUserDefaults standardUserDefaults] stringForKey:@"mfSyncDir"];
     self.syncTimer = [NSTimer scheduledTimerWithTimeInterval:15 repeats:YES block:^(NSTimer *t) { [self pullRemoteForce:NO]; }];
     NSWindow.allowsAutomaticWindowTabbing = NO;
+    NSSetUncaughtExceptionHandler(&MFCrashLog);
+    [NSTimer scheduledTimerWithTimeInterval:45 repeats:YES block:^(NSTimer *t) { // sauvegarde de sécurité
+        if (!self.webView || !self.pageReady) return;
+        [self.webView evaluateJavaScript:@"MF.snapshot()" completionHandler:^(id r, NSError *err) { if ([r isKindOfClass:[NSString class]]) [self writeLibrary:r]; }];
+    }];
     [self buildMenu];
     [self buildWindow];
     [NSApp activateIgnoringOtherApps:YES];
 }
 
-- (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)app { return YES; }
+// La fermeture de la fenêtre ne quitte plus l'app (évite les arrêts intempestifs) ; un clic sur le Dock la rouvre.
+- (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)app { return NO; }
+
+- (BOOL)applicationShouldHandleReopen:(NSApplication *)app hasVisibleWindows:(BOOL)flag {
+    if (!self.window.isVisible) [self.window makeKeyAndOrderFront:nil];
+    if (self.window.isMiniaturized) [self.window deminiaturize:nil];
+    return YES;
+}
+
+- (BOOL)windowShouldClose:(NSWindow *)sender {
+    [self runJS:@"try{MF.flush()}catch(e){}"]; // sauvegarde avant de masquer la fenêtre
+    return YES;
+}
+
+static void MFCrashLog(NSException *e) {
+    NSString *dir = [NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES).firstObject stringByAppendingPathComponent:@"MindFlow Studio"];
+    [[NSFileManager defaultManager] createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
+    NSString *line = [NSString stringWithFormat:@"%@ %@ — %@\n%@\n\n", [NSDate date], e.name, e.reason, [e.callStackSymbols componentsJoinedByString:@"\n"]];
+    NSFileHandle *fh = [NSFileHandle fileHandleForWritingAtPath:[dir stringByAppendingPathComponent:@"crash.log"]];
+    if (!fh) { [line writeToFile:[dir stringByAppendingPathComponent:@"crash.log"] atomically:YES encoding:NSUTF8StringEncoding error:nil]; return; }
+    [fh seekToEndOfFile]; [fh writeData:[line dataUsingEncoding:NSUTF8StringEncoding]]; [fh closeFile];
+}
 
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)app {
     if (!self.webView || !self.pageReady) return NSTerminateNow;
@@ -324,6 +350,11 @@ static NSString *StrOrNil(id v) { return [v isKindOfClass:[NSString class]] ? v 
         [self handleSync:StrOrNil(b[@"action"])];
     } else if ([type isEqualToString:@"splash"]) {
         [[NSUserDefaults standardUserDefaults] setBool:[b[@"on"] boolValue] forKey:@"mfSplash"];
+    } else if ([type isEqualToString:@"openURL"]) {
+        NSURL *u = [NSURL URLWithString:StrOrNil(b[@"url"]) ?: @""];
+        if (u && ([u.scheme isEqualToString:@"https"] || [u.scheme isEqualToString:@"http"])) [[NSWorkspace sharedWorkspace] openURL:u];
+    } else if ([type isEqualToString:@"download"]) {
+        [self handleDownload:b];
     } else if ([type isEqualToString:@"update"]) {
         [self handleUpdate:b];
     } else if ([type isEqualToString:@"keychain"]) {
@@ -411,7 +442,7 @@ static NSString *const kKCService = @"Lahbib.AI.MindFlowStudio.github";
 
 #pragma mark - Mise à jour automatique (GitHub Releases → DMG → remplacement → redémarrage)
 
-static NSURLSession *sUpSession; static NSURLSessionDownloadTask *sUpTask; static NSDictionary *sUpAsset; static BOOL sUpBusy, sUpApplyAfter, sUpApplied; static int sUpLastPct = -1; static NSString *sStage, *sScript, *sWork;
+static NSURLSession *sUpSession; static NSURLSessionDownloadTask *sUpTask; static NSDictionary *sUpAsset; static BOOL sUpBusy, sUpApplyAfter, sUpApplied; static int sUpLastPct = -1; static NSString *sStage, *sScript, *sWork, *sTarget; static BOOL sFallback;
 
 static NSInteger VerCmp(NSString *a, NSString *b) {
     NSArray *(^parts)(NSString *) = ^NSArray *(NSString *v) {
@@ -492,12 +523,43 @@ static NSString *RunTool(NSString *path, NSArray *args, int *status) {
     }] resume];
 }
 
+// Téléchargement d'un fichier (build GitHub) vers ~/Téléchargements, avec le jeton du Trousseau pour les dépôts privés.
+- (void)handleDownload:(NSDictionary *)b {
+    NSString *url = StrOrNil(b[@"url"]) ?: @"", *api = StrOrNil(b[@"api"]) ?: @"", *name = StrOrNil(b[@"name"]) ?: @"fichier";
+    NSString *tk = [self keychainToken]; BOOL useApi = api.length && tk.length && [api hasPrefix:@"https://api.github.com/"];
+    NSString *target = useApi ? api : url;
+    if (![target hasPrefix:@"https://"]) { [self upSend:@"dlReply" payload:@{ @"ok": @NO, @"name": name, @"err": @"lien invalide" }]; return; }
+    NSString *safe = [[name stringByReplacingOccurrencesOfString:@"/" withString:@"_"] stringByReplacingOccurrencesOfString:@":" withString:@"_"];
+    if (!safe.pathExtension.length && [api containsString:@"/artifacts/"]) safe = [safe stringByAppendingString:@".zip"];
+    NSMutableURLRequest *r = useApi ? [self upRequest:api accept:@"application/octet-stream"] : [NSMutableURLRequest requestWithURL:[NSURL URLWithString:url]];
+    [[[NSURLSession sharedSession] downloadTaskWithRequest:r completionHandler:^(NSURL *loc, NSURLResponse *resp, NSError *err) {
+        NSInteger code = [(NSHTTPURLResponse *)resp statusCode];
+        if (err || !loc || code >= 400) {
+            NSString *why = code == 404 || code == 401 || code == 403 ? @"accès refusé (jeton GitHub requis ?)" : @"réseau";
+            [self upSend:@"dlReply" payload:@{ @"ok": @NO, @"name": safe, @"err": why }]; return;
+        }
+        NSFileManager *fm = [NSFileManager defaultManager];
+        NSString *dir = NSSearchPathForDirectoriesInDomains(NSDownloadsDirectory, NSUserDomainMask, YES).firstObject;
+        NSString *dst = [dir stringByAppendingPathComponent:safe]; int i = 1;
+        while ([fm fileExistsAtPath:dst]) { dst = [dir stringByAppendingPathComponent:[NSString stringWithFormat:@"%@ (%d).%@", [safe stringByDeletingPathExtension], i++, safe.pathExtension]]; }
+        NSError *mv = nil; [fm moveItemAtURL:loc toURL:[NSURL fileURLWithPath:dst] error:&mv];
+        if (mv) { [self upSend:@"dlReply" payload:@{ @"ok": @NO, @"name": safe, @"err": @"enregistrement impossible" }]; return; }
+        dispatch_async(dispatch_get_main_queue(), ^{ [[NSWorkspace sharedWorkspace] activateFileViewerSelectingURLs:@[[NSURL fileURLWithPath:dst]]]; });
+        [self upSend:@"dlReply" payload:@{ @"ok": @YES, @"name": dst.lastPathComponent }];
+    }] resume];
+}
+
 - (void)upInstall {
     if (sUpBusy) return;
     if (!sUpAsset || ![sUpAsset[@"url"] length]) { [self upFail:@"Aucun fichier .dmg dans cette release."]; return; }
-    NSString *bundle = [[NSBundle mainBundle] bundlePath];
-    if (![bundle.pathExtension isEqualToString:@"app"] || ![[NSFileManager defaultManager] isWritableFileAtPath:[bundle stringByDeletingLastPathComponent]]) {
-        [self upFail:@"Dossier de l’app non modifiable : placez MindFlow Studio dans Applications puis réessayez."]; return;
+    NSString *bundle = [[NSBundle mainBundle] bundlePath]; NSFileManager *fm = [NSFileManager defaultManager];
+    BOOL ok = [bundle.pathExtension isEqualToString:@"app"] && [fm isWritableFileAtPath:[bundle stringByDeletingLastPathComponent]] && ![bundle containsString:@"/AppTranslocation/"] && ![bundle hasPrefix:@"/Volumes/"];
+    if (ok) { sTarget = bundle; sFallback = NO; }
+    else { // app lancée depuis une image disque ou un dossier protégé : installation dans ~/Applications
+        NSString *dir = [NSHomeDirectory() stringByAppendingPathComponent:@"Applications"];
+        [fm createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
+        if (![fm isWritableFileAtPath:dir]) { [self upFail:@"Impossible d’écrire dans le dossier Applications."]; return; }
+        sTarget = [dir stringByAppendingPathComponent:@"MindFlow Studio.app"]; sFallback = YES;
     }
     if (sStage) { if (sUpApplyAfter) [self upApply:YES]; return; }
     sUpBusy = YES; sUpLastPct = -1;
@@ -512,13 +574,13 @@ static NSString *RunTool(NSString *path, NSArray *args, int *status) {
     [self upProgress:@"restart" pct:50 msg:@"Enregistrement puis redémarrage…"];
     [self runJS:@"try{MF.flush()}catch(e){}"];
     NSTask *t = [[NSTask alloc] init]; t.launchPath = @"/bin/sh";
-    t.arguments = @[@"-c", @"nohup /bin/sh \"$0\" \"$1\" \"$2\" \"$3\" \"$4\" \"$5\" >/dev/null 2>&1 &", sScript, [NSString stringWithFormat:@"%d", getpid()], sStage, [[NSBundle mainBundle] bundlePath], sWork, reopen ? @"open" : @"quiet"];
+    t.arguments = @[@"-c", @"nohup /bin/sh \"$0\" \"$1\" \"$2\" \"$3\" \"$4\" \"$5\" >/dev/null 2>&1 &", sScript, [NSString stringWithFormat:@"%d", getpid()], sStage, sTarget ?: [[NSBundle mainBundle] bundlePath], sWork, reopen ? @"open" : @"quiet"];
     @try { [t launch]; } @catch (NSException *e) { sUpApplied = NO; [self upFail:@"Impossible de lancer le remplacement."]; return; }
     if (!reopen) return;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self upProgress:@"restart" pct:100 msg:@"Redémarrage…"]; [NSApp terminate:nil]; });
 }
 
-- (void)applicationWillTerminate:(NSNotification *)note { if (sStage && !sUpApplied) [self upApply:NO]; }
+- (void)applicationWillTerminate:(NSNotification *)note { if (sStage && !sUpApplied && !sFallback) [self upApply:NO]; }
 
 - (void)URLSession:(NSURLSession *)session downloadTask:(NSURLSessionDownloadTask *)task didWriteData:(int64_t)n totalBytesWritten:(int64_t)w totalBytesExpectedToWrite:(int64_t)total {
     double exp = total > 0 ? (double)total : [sUpAsset[@"size"] doubleValue];
@@ -567,7 +629,7 @@ static NSString *RunTool(NSString *path, NSArray *args, int *status) {
         if (st != 0 || ![ni[@"CFBundleIdentifier"] isEqualToString:myId]) { [self upFail:@"La mise à jour téléchargée n’est pas valide."]; return; }
         [self upProgress:@"install" pct:80 msg:@"Préparation du remplacement…"];
         NSString *script = [work stringByAppendingPathComponent:@"swap.sh"];
-        NSString *sh = @"#!/bin/sh\nPID=$1; NEW=\"$2\"; DST=\"$3\"; BAK=\"$DST.old-update\"; WORK=\"$4\"\ni=0; while kill -0 $PID 2>/dev/null && [ $i -lt 150 ]; do sleep 0.2; i=$((i+1)); done\nrm -rf \"$BAK\"\nif mv \"$DST\" \"$BAK\"; then\n  if ditto \"$NEW\" \"$DST\"; then xattr -dr com.apple.quarantine \"$DST\" 2>/dev/null; rm -rf \"$BAK\"; else rm -rf \"$DST\"; mv \"$BAK\" \"$DST\"; fi\nfi\n[ \"$5\" = open ] && open \"$DST\"\nrm -rf \"$WORK\"\n";
+        NSString *sh = @"#!/bin/sh\nPID=$1; NEW=\"$2\"; DST=\"$3\"; BAK=\"$DST.old-update\"; WORK=\"$4\"\ni=0; while kill -0 $PID 2>/dev/null && [ $i -lt 150 ]; do sleep 0.2; i=$((i+1)); done\nrm -rf \"$BAK\"\nif [ ! -e \"$DST\" ] || mv \"$DST\" \"$BAK\"; then\n  if ditto \"$NEW\" \"$DST\"; then xattr -dr com.apple.quarantine \"$DST\" 2>/dev/null; rm -rf \"$BAK\"; else rm -rf \"$DST\"; [ -e \"$BAK\" ] && mv \"$BAK\" \"$DST\"; fi\nfi\n[ \"$5\" = open ] && open \"$DST\"\nrm -rf \"$WORK\"\n";
         [sh writeToFile:script atomically:YES encoding:NSUTF8StringEncoding error:nil];
         [self upProgress:@"install" pct:100 msg:@"Prêt"];
         // 3) Mise à jour prête : remplacement immédiat (si demandé) ou au prochain redémarrage / à la fermeture
@@ -707,6 +769,7 @@ static NSString *RunTool(NSString *path, NSArray *args, int *status) {
 
     m = [self topMenu:@"Aide"];
     [self cmd:m title:@"Raccourcis clavier" name:@"help" arg:nil key:@"?" mods:CMD];
+    [self cmd:m title:@"Nouveautés de cette version" name:@"news" arg:nil key:nil mods:0];
     [NSApp setHelpMenu:m];
 }
 

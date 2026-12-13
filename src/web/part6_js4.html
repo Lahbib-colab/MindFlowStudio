@@ -19,7 +19,7 @@ function openMenu(items, x, y, anchor) {
 function toast(msg) { var t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._t); t._t = setTimeout(function () { t.classList.remove('show'); }, 2200); }
 function closeModal() { $('mback').classList.remove('open'); S.modal = false; }
 function modal(title, body, buttons) {
-  var m = $('modal'); m.classList.remove('ghm'); m.classList.remove('upm'); m.textContent = ''; m.appendChild(h('h3', '', title)); if (body) m.appendChild(body);
+  var m = $('modal'); m.classList.remove('ghm'); m.classList.remove('upm'); m.classList.remove('nwm'); m.textContent = ''; m.appendChild(h('h3', '', title)); if (body) m.appendChild(body);
   var bt = h('div', 'mbtns'); (buttons || []).forEach(function (b) { var e = h('button', 'btn big' + (b.primary ? ' primary' : '') + (b.danger ? ' danger' : ''), b.label); e.addEventListener('click', function () { closeModal(); if (b.fn) b.fn(); }); bt.appendChild(e); });
   m.appendChild(bt); $('mback').classList.add('open'); S.modal = true; return m;
 }
@@ -118,7 +118,7 @@ function exportMenu() { openMenu([{ label: 'Image PNG', fn: exportPNG }, { label
 function prefsMenu() {
   var items = [{ label: 'Thème', header: true }, { label: 'Automatique (système)', checked: !(lib.prefs.theme && THEMES[lib.prefs.theme]), fn: function () { setTheme('auto'); } }];
   Object.keys(THEMES).forEach(function (k) { items.push({ label: THEMES[k].label, dot: THEMES[k].palette[0], checked: lib.prefs.theme === k, fn: function () { setTheme(k); } }); });
-  items.push({ sep: true }, { label: 'Grille à points', checked: lib.prefs.grid, fn: toggleGrid }, { label: 'Animations', checked: lib.prefs.anim, fn: toggleAnim }, { label: 'Plan d’ensemble', kbd: '⌥⌘O', checked: lib.prefs.mini, fn: toggleMini }, { sep: true }, { label: 'Synchronisation iCloud…', fn: syncModal }, { label: 'Harmoniser les couleurs', fn: harmonize }, { label: 'Raccourcis clavier', fn: helpModal }, { sep: true }, { label: 'Intro au démarrage', checked: lib.prefs.splash !== false, fn: toggleSplash }, { label: 'Son de l’intro', checked: !!lib.prefs.splashSound, fn: toggleSplashSound }, { label: 'Suivi : « Terminé » coche le nœud lié', checked: lib.prefs.rmSync !== false, fn: toggleRmSync }, { label: 'Suivi : une nouvelle tâche crée un nœud', checked: lib.prefs.rmNodes !== false, fn: toggleRmNodes }, { label: 'Importer depuis GitHub…', fn: ghModal }, { label: 'Rechercher une mise à jour…', fn: upModal }, { label: 'À propos de MindFlow Studio', fn: aboutModal }, { label: 'v' + APP_VERSION + ' · par ' + APP_DEV, header: true });
+  items.push({ sep: true }, { label: 'Grille à points', checked: lib.prefs.grid, fn: toggleGrid }, { label: 'Animations', checked: lib.prefs.anim, fn: toggleAnim }, { label: 'Plan d’ensemble', kbd: '⌥⌘O', checked: lib.prefs.mini, fn: toggleMini }, { sep: true }, { label: 'Synchronisation iCloud…', fn: syncModal }, { label: 'Harmoniser les couleurs', fn: harmonize }, { label: 'Raccourcis clavier', fn: helpModal }, { sep: true }, { label: 'Intro au démarrage', checked: lib.prefs.splash !== false, fn: toggleSplash }, { label: 'Son de l’intro', checked: !!lib.prefs.splashSound, fn: toggleSplashSound }, { label: 'Suivi : « Terminé » coche le nœud lié', checked: lib.prefs.rmSync !== false, fn: toggleRmSync }, { label: 'Suivi : une nouvelle tâche crée un nœud', checked: lib.prefs.rmNodes !== false, fn: toggleRmNodes }, { label: 'Importer depuis GitHub…', fn: ghModal }, { label: 'Rechercher une mise à jour…', fn: upModal }, { label: 'Nouveautés de cette version…', fn: newsModal }, { label: 'À propos de MindFlow Studio', fn: aboutModal }, { label: 'v' + APP_VERSION + ' · par ' + APP_DEV, header: true });
   openMenu(items, 0, 0, $('prefsBtn'));
 }
 function setTheme(k) { lib.prefs.theme = k; applyTheme(); render(); persistSoon(); }
@@ -132,7 +132,7 @@ function initPointer() {
   var vp = $('viewport'), nl = $('nodes');
   nl.addEventListener('pointerdown', function (e) {
     if (e.button !== 0) return; var w = e.target.closest('.node'); if (!w) return; e.stopPropagation(); closeMenu();
-    var id = w.dataset.id; if (S.edit === id) return; if (e.target.closest('.fold,.cb')) return;
+    var id = w.dataset.id; if (S.edit === id) return; if (e.target.closest('.fold,.cb,.lk')) return;
     var m = curMap(), n = m.nodes[id]; select(id); var orig = {}; (e.altKey ? [id] : [id].concat(descendants(id))).forEach(function (i) { orig[i] = { x: m.nodes[i].x, y: m.nodes[i].y }; });
     drag = { id: id, sx: e.clientX, sy: e.clientY, moved: false, orig: orig, pid: e.pointerId, el: w.firstChild }; try { w.firstChild.setPointerCapture(e.pointerId); } catch (x) {}
   });
@@ -149,12 +149,13 @@ function initPointer() {
     var f = e.target.closest('.fold'), cb = e.target.closest('.cb'); if (!f && !cb) return; var id = e.target.closest('.node').dataset.id; e.stopPropagation();
     if (f) toggleFold(id); else { var n = curMap().nodes[id]; mutate(function () { n.style.checked = !n.style.checked; }, { relayout: false }); }
   });
-  nl.addEventListener('dblclick', function (e) { var w = e.target.closest('.node'); if (w && !e.target.closest('.fold,.cb')) { e.stopPropagation(); startEdit(w.dataset.id); } });
+  nl.addEventListener('click', function (e) { var b = e.target.closest('.lk'); if (!b) return; var w = b.closest('.node'), n = w && curMap().nodes[w.dataset.id]; if (n && n.links && n.links[+b.dataset.i]) { e.stopPropagation(); openLink(n.links[+b.dataset.i]); } }, true);
+  nl.addEventListener('dblclick', function (e) { var w = e.target.closest('.node'); if (w && !e.target.closest('.fold,.cb,.lk')) { e.stopPropagation(); startEdit(w.dataset.id); } });
   nl.addEventListener('contextmenu', function (e) {
     var w = e.target.closest('.node'); if (!w) return; e.preventDefault(); var id = w.dataset.id, n = curMap().nodes[id]; select(id);
     openMenu([{ label: 'Nœud enfant', kbd: 'Tab', fn: function () { addChild(id); } }, { label: 'Nœud frère', kbd: '↩', disabled: !n.parentId, fn: function () { addSibling(id); } }, { label: 'Renommer', kbd: 'F2', fn: function () { startEdit(id); } },
       { sep: true }, { label: n.collapsed ? 'Déplier' : 'Replier', disabled: !kids(id).length || !n.parentId, fn: function () { toggleFold(id); } }, { label: 'Dupliquer', kbd: '⌘D', disabled: !n.parentId, fn: function () { duplicateNode(id); } },
-      { sep: true }, { label: 'Envoyer vers le suivi', fn: function () { sendToRoadmap(id); } }, { sep: true }, { label: 'Supprimer', disabled: !n.parentId, fn: function () { deleteNode(id); } }], e.clientX, e.clientY);
+      { sep: true }, { label: 'Envoyer vers le suivi', fn: function () { sendToRoadmap(id); } }, { label: 'Ajouter un lien…', fn: function () { addLinkPrompt(id); } }, { label: 'Supprimer les liens', disabled: !(n.links && n.links.length), fn: function () { clearLinks(id); } }, { sep: true }, { label: 'Supprimer', disabled: !n.parentId, fn: function () { deleteNode(id); } }], e.clientX, e.clientY);
   });
   vp.addEventListener('pointerdown', function (e) {
     if (e.button !== 0 || e.target.closest('.node')) return; closeMenu(); camTw++; pan = { sx: e.clientX - cam.x, sy: e.clientY - cam.y, x0: e.clientX, y0: e.clientY, moved: false }; vp.classList.add('pan'); try { vp.setPointerCapture(e.pointerId); } catch (x) {}
@@ -200,9 +201,9 @@ function cmd(name, arg) {
     case 'zoomIn': zoomCenter(1.18); break; case 'zoomOut': zoomCenter(1 / 1.18); break; case 'zoomReset': zoomCenter(1 / cam.k); break; case 'fit': fitScreen(true); break;
     case 'centerRoot': panTo(curMap().nodes[curMap().rootId].x, curMap().nodes[curMap().rootId].y, true); break;
     case 'layout': setLayout(arg); break; case 'theme': setTheme(arg); break; case 'toggleGrid': toggleGrid(); break; case 'toggleAnim': toggleAnim(); break;
-    case 'toggleInspector': toggleInspector(); break; case 'harmonize': harmonize(); break; case 'help': helpModal(); break; case 'update': upModal(); break;
+    case 'toggleInspector': toggleInspector(); break; case 'harmonize': harmonize(); break; case 'help': helpModal(); break; case 'update': upModal(); break; case 'news': newsModal(); break;
     default: cmdExtra(name, arg);
   }
 }
-window.MF = { upReply: upReply, upProg: upProg, kcReply: kcReply, cmd: cmd, importText: importText, snapshot: function () { return snapshot(); }, flush: flush, undo: undo, redo: redo, syncIn: syncIn, syncStatus: syncStatus };
+window.MF = { dlReply: dlReply, upReply: upReply, upProg: upProg, kcReply: kcReply, cmd: cmd, importText: importText, snapshot: function () { return snapshot(); }, flush: flush, undo: undo, redo: redo, syncIn: syncIn, syncStatus: syncStatus };
 

@@ -138,6 +138,12 @@ function buildContent(o, n, v, prog, fs, nkids) {
     if (note && !n.showNoteInline) { var bd = h('span', 'badge'); bd.appendChild(icon('note')); bd.title = note; meta.appendChild(bd); }
     nb.appendChild(meta);
   }
+  if (n.links && n.links.length) {
+    var lw = h('div', 'lks'); n.links.slice(0, 4).forEach(function (l, i) {
+      var c = h('button', 'lk ' + l.k); c.dataset.i = i; c.title = (l.k === 'dl' ? 'Télécharger ' : 'Ouvrir ') + (l.l || l.u) + (l.s ? ' · ' + (l.s >= 1048576 ? (l.s / 1048576).toFixed(1) + ' Mo' : Math.max(1, Math.round(l.s / 1024)) + ' Ko') : '');
+      c.appendChild(flatIcon(l.k === 'dl' ? 'm-download' : 'm-link-variant', 'currentColor', 13)); if (n.links.length === 1 || l.k === 'dl') c.appendChild(h('span', '', l.k === 'dl' ? 'Télécharger' : (l.l || 'Ouvrir').slice(0, 22))); lw.appendChild(c);
+    }); if (n.links.length > 4) lw.appendChild(h('span', 'lkm', '+' + (n.links.length - 4))); nb.appendChild(lw);
+  }
   if (nkids && n.parentId) {
     var f = h('button', 'fold f-' + fs + (n.collapsed ? ' collapsed' : ''), n.collapsed ? '+' + descendants(n.id).length : '−');
     f.title = n.collapsed ? 'Déplier la branche' : 'Replier la branche'; nb.appendChild(f);
@@ -157,7 +163,7 @@ function renderNodes(m) {
     s.textDecoration = [v.underline ? 'underline' : '', v.strike ? 'line-through' : ''].filter(Boolean).join(' ') || 'none'; s.textAlign = v.align;
     s.setProperty('--nshadow', v.shadow);
     var prog = progressOf(id), fs = foldSide(m, n), nk = kids(id).length;
-    var sig = JSON.stringify([n.text, n.style.icon || '', n.img ? n.img.d.length : 0, v.ic.color + v.ic.size + v.ic.badge + v.size, !!n.style.hasCheckbox, !!n.style.checked, n.notes || '', !!n.showNoteInline, prog ? prog.done + '/' + prog.total : '', n.collapsed ? descendants(id).length : 0, nk, fs, v.align]);
+    var sig = JSON.stringify([n.text, n.style.icon || '', n.img ? n.img.d.length : 0, v.ic.color + v.ic.size + v.ic.badge + v.size, !!n.style.hasCheckbox, !!n.style.checked, n.notes || '', !!n.showNoteInline, n.links ? JSON.stringify(n.links) : '', prog ? prog.done + '/' + prog.total : '', n.collapsed ? descendants(id).length : 0, nk, fs, v.align]);
     if (sig !== o.sig && S.edit !== id) { o.sig = sig; buildContent(o, n, v, prog, fs, nk); }
     if (pop) setTimeout(function () { if (S.fresh === id) S.fresh = null; nb.classList.remove('pop'); }, 500);
   });

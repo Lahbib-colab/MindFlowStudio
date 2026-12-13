@@ -182,8 +182,8 @@ function rmRow(m, t, anim, intro) {
   var vi = h('input', 'rm-ver'); vi.value = t.ver; vi.setAttribute('value', t.ver); vi.placeholder = 'Version'; vi.maxLength = 20; vi.dataset.fk = 'v:' + t.id; vi.spellcheck = false;
   vi.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') vi.blur(); else if (e.key === 'Escape') { vi.value = t.ver; vi.blur(); } });
   vi.addEventListener('change', function () { t.ver = vi.value.trim().slice(0, 20); rmCommit(false); rmFillFilters(m.tasks || []); }); r.appendChild(vi);
-  var lc = h('div'), n = t.nid && m.nodes[t.nid];
-  if (n) { lc.appendChild(rmLinkBtn(m, t)); }
+  var lc = h('div', 'rm-lc'), n = t.nid && m.nodes[t.nid];
+  if (n) { lc.appendChild(rmLinkBtn(m, t)); var dlb = rmDlBtn(n); if (dlb) lc.appendChild(dlb); }
   else if (t.nid) { var dk = h('button', 'rm-link dead'); dk.title = 'Le nœud lié n’existe plus : cliquer pour délier'; dk.appendChild(h('span', '', 'nœud supprimé')); dk.addEventListener('click', function () { t.nid = null; rmCommit(true); }); lc.appendChild(dk); }
   else lc.appendChild(h('span', 'rm-none', '—'));
   r.appendChild(lc);

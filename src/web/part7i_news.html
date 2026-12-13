@@ -1,0 +1,29 @@
+/* ═══ Nouveautés & corrections (popup après mise à jour) ═══ */
+var NEWS = [
+  { v: '2.7.0', d: '13 déc. 2026', items: [
+    ['new', 'Liens cliquables dans les schémas : pastilles « Télécharger » et liens web sur les nœuds (clic droit › Ajouter un lien…).'],
+    ['new', 'Import GitHub : les builds des releases (.ipa, .dmg, .apk…), les artefacts GitHub Actions, commits, builds et tickets deviennent des liens cliquables.'],
+    ['new', 'Suivi : bouton de téléchargement / lien à côté du nœud lié, dans le Tableau, le Kanban et la Chronologie.'],
+    ['new', 'Les fichiers sont enregistrés dans Téléchargements ; le jeton GitHub du Trousseau permet aussi les dépôts privés.'] ] },
+  { v: '2.6.0', d: '13 déc. 2026', items: [
+    ['fix', 'Fermeture intempestive corrigée : ⌘W sur le dernier onglet ne ferme plus la fenêtre, et fermer la fenêtre ne quitte plus l’app (clic sur le Dock pour la rouvrir).'],
+    ['fix', 'Sauvegarde de sécurité automatique toutes les 45 secondes et avant toute fermeture de fenêtre.'],
+    ['fix', 'Le rapport d’un éventuel plantage est enregistré (Application Support › MindFlow Studio › crash.log).'],
+    ['new', 'Cette fenêtre « Nouveautés » s’affiche après chaque mise à jour (aussi dans Préférences et le menu Aide).'],
+    ['fix', 'Mise à jour : si l’app est lancée depuis l’image disque ou un dossier protégé, elle s’installe dans ~/Applications.'] ] },
+  { v: '2.5', d: '12 déc. 2026', items: [
+    ['new', 'Mise à jour automatique en arrière-plan : téléchargement, vérification, installation et redémarrage avec barre de progression.'],
+    ['new', 'Import GitHub : schémas intelligents par dépôt, versions de build, tickets envoyés dans le Suivi.'] ] },
+  { v: '2.3 – 2.4', d: '11 déc. 2026', items: [
+    ['new', 'Câble débranchable : déplacez un nœud sur un autre parent ; classement intelligent par classe (Développement, Système, Design…).'],
+    ['new', 'Suivi : vues Tableau, Kanban et Chronologie synchronisées, chemin complet du nœud lié.'] ] }
+];
+function newsModal() {
+  var w = h('div', 'nw'); NEWS.forEach(function (n, i) {
+    var sec = h('div', 'nw-sec' + (i ? ' old' : '')); var hd = h('div', 'nw-h'); hd.appendChild(h('b', '', 'Version ' + n.v)); hd.appendChild(h('span', '', n.d)); sec.appendChild(hd);
+    n.items.forEach(function (it) { var r = h('div', 'nw-i'); r.appendChild(h('em', 'nw-t ' + it[0], it[0] === 'fix' ? 'Correction' : 'Nouveau')); r.appendChild(h('span', '', it[1])); sec.appendChild(r); }); w.appendChild(sec);
+  });
+  var m = modal('Nouveautés de MindFlow Studio', w, [{ label: 'Continuer', primary: true }]); m.classList.add('ghm'); m.classList.add('nwm');
+  lib.prefs.seenVer = APP_VERSION; persistSoon();
+}
+function newsAuto() { if (lib.prefs.seenVer === APP_VERSION || /nonews/.test(location.hash)) return; if (S.modal) { setTimeout(newsAuto, 4000); return; } newsModal(); }

@@ -1,0 +1,34 @@
+/* ═══ Liens cliquables sur les nœuds : ouvrir une page, télécharger un build ═══ */
+var DL = { n: 0 };
+function fmtSize(b) { return b >= 1048576 ? (b / 1048576).toFixed(1) + ' Mo' : Math.max(1, Math.round(b / 1024)) + ' Ko'; }
+function openLink(l) {
+  if (!l || !l.u) return;
+  if (l.k === 'dl') {
+    if (NATIVE) { toast('Téléchargement de ' + (l.f || l.l || 'fichier') + '…'); post({ type: 'download', url: l.u, api: l.a || '', name: l.f || l.l || 'MindFlow-fichier', id: ++DL.n }); }
+    else window.open(l.u, '_blank', 'noopener');
+    return;
+  }
+  if (NATIVE) post({ type: 'openURL', url: l.u }); else window.open(l.u, '_blank', 'noopener');
+}
+function dlReply(r) { if (r.ok) toast('✓ ' + r.name + ' téléchargé dans Téléchargements'); else toast('Échec du téléchargement' + (r.err ? ' : ' + r.err : '')); }
+function addLinkPrompt(id) {
+  promptModal('Ajouter un lien (https://…)', 'https://', 'Ajouter', function (v) {
+    var u = /^https?:\/\//i.test(v) ? v : 'https://' + v, m = curMap(), n = m.nodes[id], ok = cleanLinks([{ u: u, l: u.replace(/^https?:\/\//i, '').split('/')[0], k: 'web' }]);
+    if (!ok.length) { toast('Lien invalide'); return; }
+    mutate(function () { n.links = (n.links || []).concat(ok).slice(0, 8); }, { relayout: true });
+  });
+}
+function clearLinks(id) { var n = curMap().nodes[id]; mutate(function () { delete n.links; }, { relayout: true }); }
+/* Suivi : bouton de téléchargement / liens du nœud lié */
+function rmDlBtn(n) {
+  var L = n && n.links; if (!L || !L.length) return null;
+  var dls = L.filter(function (l) { return l.k === 'dl'; }), b = h('button', 'rm-dl' + (dls.length ? ' dl' : ''));
+  b.appendChild(flatIcon(dls.length ? 'm-download' : 'm-link-variant', 'currentColor', 14)); if (L.length > 1) b.appendChild(h('span', '', String(L.length)));
+  b.title = dls.length ? 'Télécharger le build' : 'Ouvrir le lien';
+  b.addEventListener('click', function (e) {
+    e.stopPropagation(); rmFlush();
+    if (L.length === 1) { openLink(L[0]); return; }
+    openMenu(L.map(function (l) { return { label: (l.k === 'dl' ? '⬇ ' : '↗ ') + (l.l || l.u).slice(0, 48) + (l.s ? ' · ' + fmtSize(l.s) : ''), fn: function () { openLink(l); } }; }), e.clientX, e.clientY);
+  });
+  return b;
+}

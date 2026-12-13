@@ -1,6 +1,6 @@
 import asyncio, json, sys
 from playwright.async_api import async_playwright
-URL='file:///home/claude/mindflow/src/web/index.html'
+URL='file:///home/claude/mindflow/src/web/index.html#nonews'
 INIT="""window.__MSGS=[];window.webkit={messageHandlers:{mf:{postMessage:function(m){window.__MSGS.push(m)}}}};"""
 async def main():
     errs=[]

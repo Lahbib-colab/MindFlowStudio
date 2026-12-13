@@ -14,7 +14,7 @@ function rmCard(m, t, anim, intro) {
   var kf = h('div', 'rm-kf'), tr = h('div', 'rm-track'), f = h('div', 'rm-fill'), pv = h('span', 'pcv'), from = intro ? 0 : (RM.prev[t.id] != null ? RM.prev[t.id] : 0);
   f.style.background = rmFillBg(st); tr.appendChild(f); kf.appendChild(tr); kf.appendChild(pv); rmGrow(f, from, t.pc, anim); rmCount(pv, from, t.pc, '%', anim); c.appendChild(kf);
   var kl = h('div', 'rm-kl'), n = t.nid && m.nodes[t.nid];
-  if (n) { kl.appendChild(rmLinkBtn(m, t)); }
+  if (n) { kl.appendChild(rmLinkBtn(m, t)); var dlb = rmDlBtn(n); if (dlb) kl.appendChild(dlb); }
   else if (t.nid) { var dk = h('button', 'rm-link dead'); dk.title = 'Le nœud lié n’existe plus : cliquer pour délier'; dk.appendChild(h('span', '', 'nœud supprimé')); dk.addEventListener('click', function () { t.nid = null; rmCommit(true); }); kl.appendChild(dk); }
   if (t.nt) { var nt = h('span', 'rm-knote'); nt.title = t.nt; nt.appendChild(icon('pencil')); kl.appendChild(nt); }
   if (kl.firstChild) c.appendChild(kl);
