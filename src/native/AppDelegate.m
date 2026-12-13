@@ -549,18 +549,28 @@ static NSString *RunTool(NSString *path, NSArray *args, int *status) {
     }] resume];
 }
 
+/// Dossier où installer la mise à jour : l'app elle-même si son dossier est modifiable, sinon /Applications, sinon ~/Applications.
+- (NSString *)upDestination {
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSString *bundle = [[NSBundle mainBundle] bundlePath];
+    BOOL translocated = [bundle containsString:@"/AppTranslocation/"] || [bundle hasPrefix:@"/Volumes/"];
+    if ([bundle.pathExtension isEqualToString:@"app"] && !translocated && [fm isWritableFileAtPath:[bundle stringByDeletingLastPathComponent]]) return bundle;
+    NSString *name = [bundle.lastPathComponent.pathExtension isEqualToString:@"app"] && !translocated ? bundle.lastPathComponent : @"MindFlow Studio.app";
+    NSString *sys = [@"/Applications" stringByAppendingPathComponent:name];
+    if ([fm isWritableFileAtPath:@"/Applications"]) return sys;
+    NSString *userApps = [NSHomeDirectory() stringByAppendingPathComponent:@"Applications"];
+    [fm createDirectoryAtPath:userApps withIntermediateDirectories:YES attributes:nil error:nil];
+    if ([fm isWritableFileAtPath:userApps]) return [userApps stringByAppendingPathComponent:name];
+    return nil;
+}
+
 - (void)upInstall {
     if (sUpBusy) return;
     if (!sUpAsset || ![sUpAsset[@"url"] length]) { [self upFail:@"Aucun fichier .dmg dans cette release."]; return; }
-    NSString *bundle = [[NSBundle mainBundle] bundlePath]; NSFileManager *fm = [NSFileManager defaultManager];
-    BOOL ok = [bundle.pathExtension isEqualToString:@"app"] && [fm isWritableFileAtPath:[bundle stringByDeletingLastPathComponent]] && ![bundle containsString:@"/AppTranslocation/"] && ![bundle hasPrefix:@"/Volumes/"];
-    if (ok) { sTarget = bundle; sFallback = NO; }
-    else { // app lancée depuis une image disque ou un dossier protégé : installation dans ~/Applications
-        NSString *dir = [NSHomeDirectory() stringByAppendingPathComponent:@"Applications"];
-        [fm createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
-        if (![fm isWritableFileAtPath:dir]) { [self upFail:@"Impossible d’écrire dans le dossier Applications."]; return; }
-        sTarget = [dir stringByAppendingPathComponent:@"MindFlow Studio.app"]; sFallback = YES;
-    }
+    NSString *bundle = [[NSBundle mainBundle] bundlePath];
+    sTarget = [self upDestination];
+    if (!sTarget) { [self upFail:@"Impossible de trouver un dossier d’installation modifiable."]; return; }
+    sFallback = ![sTarget isEqualToString:bundle];
     if (sStage) { if (sUpApplyAfter) [self upApply:YES]; return; }
     sUpBusy = YES; sUpLastPct = -1;
     [self upProgress:@"download" pct:0 msg:@"Connexion…"];
