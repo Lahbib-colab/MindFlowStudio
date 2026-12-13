@@ -15,7 +15,7 @@ function wire() {
   if (mq) { if (mq.addEventListener) mq.addEventListener('change', fn); else if (mq.addListener) mq.addListener(fn); }
 }
 function boot() {
-  initSplash(); wire(); initInspector(); initPointer(); initExtras(); initRoadmap(); initCable(); setTimeout(upAutoCheck, 5000); setTimeout(newsAuto, 3200); applyTheme();
+  initSplash(); wire(); initInspector(); initPointer(); initExtras(); initRoadmap(); initCable(); setTimeout(upAutoCheck, 5000); setTimeout(newsAuto, 3200); setTimeout(ghAutoCheck, 8000); setInterval(ghAutoCheck, 10 * 60 * 1000); applyTheme();
   if (typeof window.__MF_REMOTE__ === 'string' && window.__MF_REMOTE__) mergeLib(window.__MF_REMOTE__);
   ensureTabs(); if (!lib.maps[lib.currentMapId]) lib.currentMapId = lib.tabs[0] || Object.keys(lib.maps)[0];
   openMap(lib.currentMapId); post({ type: 'ready' });

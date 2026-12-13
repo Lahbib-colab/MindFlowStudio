@@ -121,15 +121,17 @@ function ghTask(m, i, done) {
   var t = { id: 't' + uid(), t: title, nt: ('Issue GitHub ' + (i.html_url || '')).slice(0, 1000), st: done ? 'done' : 'todo', pc: done ? 100 : 0, cat: cat, pr: pr, ver: ver, nid: nid, o: rmMaxO() + 1, ow: 1 };
   m.tasks.push(t); rmStamp(t);
 }
+var GH_KEYS = { 'Aperçu': 'apercu', 'Stack': 'stack', 'Structure': 'structure', 'Versions & builds': 'versions', 'Activité': 'activite' };
+function ghAdd(m, parent, spec, lvl, idx, pal) {
+  var nid = 'n' + uid() + Object.keys(m.nodes).length, st = JSON.parse(JSON.stringify(spec.s)); if (lvl === 1) st.pal = idx % pal;
+  var ex = {}; if (spec.n) ex.notes = spec.n; if (spec.l && spec.l.length) { var cl = cleanLinks(spec.l); if (cl.length) ex.links = cl; }
+  newNode(m, nid, parent, spec.t, st, ex); if (lvl === 1 && GH_KEYS[spec.t]) m.nodes[nid].gb = GH_KEYS[spec.t];
+  spec.c.forEach(function (c, j) { ghAdd(m, nid, c, lvl + 1, j, pal); });
+}
 function ghBuildMap(r, d) {
   var kind = ghDetect(r, d), id = 'm' + uid(), pal = theme().palette.length, m = { v: 2, id: id, title: r.name, layout: 'star', rootId: 'root', nodes: {} };
   newNode(m, 'root', null, r.name, { icon: 'm-git' }, { links: cleanLinks([{ k: 'web', l: r.full_name, u: r.html_url }]) });
-  function add(parent, spec, lvl, idx) {
-    var nid = 'n' + uid() + Object.keys(m.nodes).length, st = JSON.parse(JSON.stringify(spec.s)); if (lvl === 1) st.pal = idx % pal;
-    var ex = {}; if (spec.n) ex.notes = spec.n; if (spec.l && spec.l.length) { var cl = cleanLinks(spec.l); if (cl.length) ex.links = cl; }
-    newNode(m, nid, parent, spec.t, st, ex); spec.c.forEach(function (c, j) { add(nid, c, lvl + 1, j); });
-  }
-  ghSpec(r, d, kind).forEach(function (b, i) { add('root', b, 1, i); });
+  ghSpec(r, d, kind).forEach(function (b, i) { ghAdd(m, 'root', b, 1, i, pal); });
   m.gh = { repo: r.full_name, url: r.html_url, v: ghLatest(d), at: Date.now(), kind: kind.main }; m.upd = Date.now(); m.needsLayout = true;
   lib.maps[id] = m; openMap(id);
   var cm = curMap(); cm.tasks = [];
@@ -199,3 +201,66 @@ function ghModal() {
   });
   ui.focus();
 }
+
+/* ── Actualisation automatique des schémas importés (ETag : les requêtes « inchangé » ne comptent pas dans la limite GitHub) ── */
+function ghCond(path, etag) {
+  var hd = { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }; if (GH.token) hd.Authorization = 'Bearer ' + GH.token; if (etag) hd['If-None-Match'] = etag;
+  return fetch('https://api.github.com' + path, { headers: hd }).then(function (r) {
+    var rem = r.headers.get('x-ratelimit-remaining'); if (rem !== null) GH.rate = { left: +rem, reset: (+r.headers.get('x-ratelimit-reset') || 0) * 1000 };
+    if (r.status === 304) return { same: true, etag: etag };
+    if (!r.ok) { var e = new Error('HTTP ' + r.status); e.status = r.status; throw e; }
+    return { same: false, etag: r.headers.get('etag') || '' };
+  });
+}
+function ghRefresh(manual) {
+  var m = curMap(); if (!m.gh || !m.gh.repo) { if (manual) toast('Cette carte ne vient pas de GitHub'); return; }
+  if (GH.busy) { if (manual) toast('Une opération GitHub est déjà en cours'); return; }
+  GH.busy = true; GH.ctl = null; var id = m.id, repo = m.gh.repo; if (manual) toast('Actualisation depuis GitHub…');
+  ghTokenGet(function (t) {
+    if (t) GH.token = t;
+    Promise.all([ghFetch('/repos/' + repo), ghCond('/repos/' + repo, ''), ghCond('/repos/' + repo + '/releases?per_page=1', '')]).then(function (a) {
+      var r = a[0]; return ghRepoData(r).then(function (d) { return [r, d, a[1].etag, a[2].etag]; });
+    }).then(function (x) {
+      GH.busy = false; if (lib.currentMapId !== id) { lib.maps[id].gh.stale = 1; persistSoon(); return; }
+      ghApply(x[0], x[1], x[2], x[3], manual);
+    }).catch(function (e) { GH.busy = false; if (manual) toast(ghErr(e)); });
+  });
+}
+function ghApply(r, d, e1, e2, manual) {
+  var m = curMap(), kind = ghDetect(r, d), pal = theme().palette.length, added = 0, closed = 0, before = ghLatest ? (m.gh.v || '') : '';
+  mutate(function () {
+    Object.keys(m.nodes).filter(function (i) { var n = m.nodes[i]; return n && (n.gb || (n.parentId === m.rootId && GH_KEYS[n.text])); }).forEach(function (i) { if (!m.nodes[i]) return; [i].concat(descendants(i)).forEach(function (x) { delete m.nodes[x]; }); });
+    ghSpec(r, d, kind).forEach(function (b, i) { ghAdd(m, m.rootId, b, 1, i, pal); });
+    if (!m.tasks) m.tasks = [];
+    function has(i) { var p = '#' + i.number + ' '; return m.tasks.filter(function (t) { return t.t.indexOf(p) === 0; })[0]; }
+    d.issues.slice(0, 30).forEach(function (i) { if (!has(i) && m.tasks.length < 80) { ghTask(m, i, false); added++; } });
+    d.closed.slice(0, 10).forEach(function (i) {
+      var t = has(i); if (t && t.st !== 'done') { t.st = 'done'; t.pc = 100; var n = t.nid && m.nodes[t.nid]; if (n && n.style) n.style.checked = true; rmStamp(t); closed++; }
+    });
+    if (!m.tasks.length) delete m.tasks;
+    m.gh = { repo: r.full_name, url: r.html_url, v: ghLatest(d), at: Date.now(), kind: kind.main, e1: e1 || '', e2: e2 || '', stale: 0 };
+  });
+  if (!m.nodes[S.sel]) { S.sel = m.rootId; select(m.rootId); }
+  var nv = ghLatest(d); toast('✓ ' + m.title + ' actualisé depuis GitHub' + (nv && nv !== before ? ' · ' + nv : '') + (added ? ' · +' + added + ' tâche' + (added > 1 ? 's' : '') : '') + (closed ? ' · ' + closed + ' terminée' + (closed > 1 ? 's' : '') : ''));
+  if (typeof rmRender === 'function' && lib.view === 'road') rmRender();
+}
+function ghAutoCheck() {
+  if (GH.busy || (typeof document !== 'undefined' && document.hidden)) return;
+  var ids = Object.keys(lib.maps).filter(function (i) { return lib.maps[i].gh && lib.maps[i].gh.repo; }).slice(0, 8); if (!ids.length) return;
+  ghTokenGet(function (t) {
+    if (t) GH.token = t; GH.busy = true; GH.ctl = null;
+    (function next(k) {
+      if (k >= ids.length) { GH.busy = false; return; }
+      var m = lib.maps[ids[k]]; if (!m || !m.gh) return next(k + 1); var g = m.gh;
+      Promise.all([ghCond('/repos/' + g.repo, g.e1 || ''), ghCond('/repos/' + g.repo + '/releases?per_page=1', g.e2 || '')]).then(function (a) {
+        var first = !g.e1 && !g.e2;
+        if (first) { g.e1 = a[0].etag || ''; g.e2 = a[1].etag || ''; persistSoon(); }       // premier passage : on mémorise la référence
+        else if (!a[0].same || !a[1].same) {
+          if (lib.currentMapId === m.id) { GH.busy = false; ghRefresh(false); return 'stop'; }
+          g.stale = 1; persistSoon(); toast('Mise à jour GitHub disponible pour « ' + m.title + ' » : elle sera appliquée à l’ouverture');
+        }
+      }).catch(function () {}).then(function (stop) { if (stop !== 'stop') next(k + 1); });
+    })(0);
+  });
+}
+function ghOnOpen() { var m = curMap(); if (m && m.gh && m.gh.stale) setTimeout(function () { if (curMap() === m) ghRefresh(false); }, 600); }

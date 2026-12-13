@@ -20,6 +20,7 @@ static NSString *StrOrNil(id v) { return [v isKindOfClass:[NSString class]] ? v 
 
 @interface AppDelegate ()
 @property (strong) NSWindow *window;
+@property (strong) NSMenu *menuBar;
 @property (strong) WKWebView *webView;
 @property (assign) BOOL pageReady;
 @property (assign) BOOL backedUp;
@@ -672,16 +673,16 @@ static NSString *RunTool(NSString *path, NSArray *args, int *status) {
 }
 
 - (NSMenu *)topMenu:(NSString *)title {
-    NSMenuItem *host = [[NSMenuItem alloc] init];
+    NSMenuItem *host = [[NSMenuItem alloc] initWithTitle:title action:nil keyEquivalent:@""];
     NSMenu *menu = [[NSMenu alloc] initWithTitle:title];
     host.submenu = menu;
-    [NSApp.mainMenu addItem:host];
+    [self.menuBar addItem:host];
     return menu;
 }
 
 - (void)buildMenu {
-    NSMenu *bar = [[NSMenu alloc] initWithTitle:@""];
-    [NSApp setMainMenu:bar];
+    NSMenu *bar = [[NSMenu alloc] initWithTitle:@"MainMenu"]; // la barre est remplie entièrement avant d'être installée
+    self.menuBar = bar;
     NSString *app = @"MindFlow Studio";
 
     NSMenu *m = [self topMenu:app];
@@ -698,6 +699,7 @@ static NSString *RunTool(NSString *path, NSArray *args, int *status) {
     [self cmd:m title:@"Nouvelle carte…" name:@"newMap" arg:nil key:@"n" mods:CMD];
     [self add:m title:@"Ouvrir…" action:@selector(openDocument:) key:@"o" mods:CMD].target = self;
     [m addItem:NSMenuItem.separatorItem];
+    [self cmd:m title:@"Actualiser depuis GitHub" name:@"ghRefresh" arg:nil key:@"r" mods:CMD | SHF];
     [self cmd:m title:@"Renommer la carte…" name:@"renameMap" arg:nil key:nil mods:0];
     [self cmd:m title:@"Dupliquer la carte" name:@"duplicateMap" arg:nil key:nil mods:0];
     [self cmd:m title:@"Supprimer la carte…" name:@"deleteMap" arg:nil key:nil mods:0];
@@ -781,6 +783,7 @@ static NSString *RunTool(NSString *path, NSArray *args, int *status) {
     [self cmd:m title:@"Raccourcis clavier" name:@"help" arg:nil key:@"?" mods:CMD];
     [self cmd:m title:@"Nouveautés de cette version" name:@"news" arg:nil key:nil mods:0];
     [NSApp setHelpMenu:m];
+    [NSApp setMainMenu:bar];
 }
 
 @end

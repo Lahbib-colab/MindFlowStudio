@@ -116,11 +116,11 @@ function migrateMap(m) {
     if (i === rootId) p = null; else if (!p) p = rootId;
     out.nodes[i] = { id: i, parentId: p, text: String(n.text == null ? '' : n.text), x: isFinite(n.x) ? +n.x : 0, y: isFinite(n.y) ? +n.y : 0, collapsed: !!n.collapsed, notes: typeof n.notes === 'string' ? n.notes : '', showNoteInline: !!n.showNoteInline,
       style: v2 ? cleanStyle(n.style) : convertV1(n.style, p === rootId && i !== rootId) };
-    var im = cleanImg(n.img); if (im) out.nodes[i].img = im; var lks = cleanLinks(n.links); if (lks.length) out.nodes[i].links = lks;
+    var im = cleanImg(n.img); if (im) out.nodes[i].img = im; var lks = cleanLinks(n.links); if (lks.length) out.nodes[i].links = lks; if (typeof n.gb === 'string' && /^[a-z]{1,12}$/.test(n.gb)) out.nodes[i].gb = n.gb;
   });
   if (isFinite(m.upd) && m.upd > 0) out.upd = +m.upd; if (m.needsLayout) out.needsLayout = true;
   var tks = cleanTasks(m.tasks); if (tks.length) out.tasks = tks; if (typeof m.rmHub === 'string' && out.nodes[m.rmHub]) out.rmHub = m.rmHub;
-  if (m.gh && typeof m.gh === 'object') out.gh = { repo: String(m.gh.repo || '').slice(0, 140), url: String(m.gh.url || '').slice(0, 300), v: String(m.gh.v || '').slice(0, 40), at: isFinite(m.gh.at) ? +m.gh.at : 0, kind: String(m.gh.kind || '').slice(0, 40) };
+  if (m.gh && typeof m.gh === 'object') out.gh = { repo: String(m.gh.repo || '').slice(0, 140), url: String(m.gh.url || '').slice(0, 300), v: String(m.gh.v || '').slice(0, 40), at: isFinite(m.gh.at) ? +m.gh.at : 0, kind: String(m.gh.kind || '').slice(0, 40), e1: String(m.gh.e1 || '').slice(0, 120), e2: String(m.gh.e2 || '').slice(0, 120), stale: m.gh.stale ? 1 : 0 };
   ids.forEach(function (i) { var g = 0, c = out.nodes[i]; while (c && c.parentId && g++ < 1000) c = out.nodes[c.parentId]; if (g >= 1000) out.nodes[i].parentId = rootId; });
   var pi = 0; ids.forEach(function (i) { var n = out.nodes[i]; if (n.parentId === rootId && i !== rootId) { if (n.style.pal === undefined && !n.style.accent) n.style.pal = pi; pi++; } });
   return out;

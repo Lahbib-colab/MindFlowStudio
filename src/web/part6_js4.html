@@ -99,13 +99,13 @@ function openMap(id) {
   if (!lib.maps[id]) return; if (lib.tabs.indexOf(id) < 0) lib.tabs.push(id); finishTween(); lib.currentMapId = id; var m = curMap(); S.sel = m.rootId; S.query = ''; S.matches = []; S.mi = -1; $('q').value = '';
   Object.keys(nodeEls).forEach(function (i) { nodeEls[i].wrap.remove(); }); Object.keys(edgeEls).forEach(function (i) { edgeEls[i].remove(); }); nodeEls = {}; edgeEls = {}; sizes = {}; touch(); render();
   var all0 = Object.keys(m.nodes).length > 1 && Object.keys(m.nodes).every(function (i) { return !m.nodes[i].x && !m.nodes[i].y; });
-  if (m.layout !== 'free' && (all0 || m.needsLayout)) relayout(false); delete m.needsLayout; fitScreen(false); resetHistory(); refreshChrome(); Platform.win({ title: m.title }); persistSoon();
+  if (m.layout !== 'free' && (all0 || m.needsLayout)) relayout(false); delete m.needsLayout; fitScreen(false); resetHistory(); refreshChrome(); Platform.win({ title: m.title }); persistSoon(); ghOnOpen();
 }
 function mapMenu() {
   var items = [{ label: 'Mes cartes', header: true }];
   Object.keys(lib.maps).forEach(function (id) { items.push({ label: lib.maps[id].title, checked: id === lib.currentMapId, fn: function () { openMap(id); } }); });
   items.push({ sep: true }, { label: 'Nouvelle carte…', kbd: '⌘N', fn: newMap }, { label: 'Renommer…', fn: renameMap }, { label: 'Dupliquer la carte', fn: duplicateMap },
-    { label: 'Supprimer la carte…', disabled: Object.keys(lib.maps).length < 2, fn: deleteMap }, { sep: true }, { label: 'Ouvrir un fichier…', kbd: '⌘O', fn: Platform.openFile }, { label: 'Importer depuis GitHub…', fn: ghModal });
+    { label: 'Supprimer la carte…', disabled: Object.keys(lib.maps).length < 2, fn: deleteMap }, { sep: true }, { label: 'Ouvrir un fichier…', kbd: '⌘O', fn: Platform.openFile }, { label: 'Importer depuis GitHub…', fn: ghModal }, { label: 'Actualiser depuis GitHub', disabled: !curMap().gh, fn: function () { ghRefresh(true); } });
   openMenu(items, 0, 0, $('mapBtn'));
 }
 function renameMap() { promptModal('Renommer la carte', curMap().title, 'Renommer', function (t) { curMap().title = t; pushHistory(); refreshChrome(); Platform.win({ title: t }); persistSoon(); }); }
@@ -201,9 +201,9 @@ function cmd(name, arg) {
     case 'zoomIn': zoomCenter(1.18); break; case 'zoomOut': zoomCenter(1 / 1.18); break; case 'zoomReset': zoomCenter(1 / cam.k); break; case 'fit': fitScreen(true); break;
     case 'centerRoot': panTo(curMap().nodes[curMap().rootId].x, curMap().nodes[curMap().rootId].y, true); break;
     case 'layout': setLayout(arg); break; case 'theme': setTheme(arg); break; case 'toggleGrid': toggleGrid(); break; case 'toggleAnim': toggleAnim(); break;
-    case 'toggleInspector': toggleInspector(); break; case 'harmonize': harmonize(); break; case 'help': helpModal(); break; case 'update': upModal(); break; case 'news': newsModal(); break;
+    case 'toggleInspector': toggleInspector(); break; case 'harmonize': harmonize(); break; case 'help': helpModal(); break; case 'update': upModal(); break; case 'news': newsModal(); break; case 'ghRefresh': ghRefresh(true); break;
     default: cmdExtra(name, arg);
   }
 }
-window.MF = { dlReply: dlReply, upReply: upReply, upProg: upProg, kcReply: kcReply, cmd: cmd, importText: importText, snapshot: function () { return snapshot(); }, flush: flush, undo: undo, redo: redo, syncIn: syncIn, syncStatus: syncStatus };
+window.MF = { ghAuto: ghAutoCheck, ghRefresh: ghRefresh, dlReply: dlReply, upReply: upReply, upProg: upProg, kcReply: kcReply, cmd: cmd, importText: importText, snapshot: function () { return snapshot(); }, flush: flush, undo: undo, redo: redo, syncIn: syncIn, syncStatus: syncStatus };
 
