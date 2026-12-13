@@ -495,7 +495,7 @@ static NSString *RunTool(NSString *path, NSArray *args, int *status) {
     if ([op isEqualToString:@"install"]) { sUpApplyAfter = [b[@"apply"] boolValue]; [self upInstall]; return; }
     if ([op isEqualToString:@"apply"]) { if (sStage) [self upApply:YES]; else [self upFail:@"Aucune mise à jour préparée."]; return; }
     if (![op isEqualToString:@"check"]) return;
-    NSString *repo = StrOrNil(b[@"repo"]); BOOL silent = [b[@"silent"] boolValue];
+    NSString *repo = StrOrNil(b[@"repo"]); if (!repo.length) repo = @"Lahbib-colab/MindFlowStudio"; BOOL silent = [b[@"silent"] boolValue];
     NSString *cur = [[NSBundle mainBundle] infoDictionary][@"CFBundleShortVersionString"] ?: @"0";
     NSRegularExpression *re = [NSRegularExpression regularExpressionWithPattern:@"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$" options:0 error:nil];
     if (!repo.length || [re numberOfMatchesInString:repo options:0 range:NSMakeRange(0, repo.length)] != 1) {

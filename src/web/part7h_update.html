@@ -1,4 +1,6 @@
 /* ═══ Mise à jour automatique (GitHub Releases → téléchargement → installation → redémarrage) ═══ */
+var UP_REPO_DEFAULT = 'Lahbib-colab/MindFlowStudio';
+function upRepo() { var r = String((lib.prefs && lib.prefs.upRepo) || '').trim(); return r || UP_REPO_DEFAULT; }
 var UP = { box: null, info: null, busy: false, repo: '', ready: '', bg: false };
 var UP_STEPS = [['download', 'Téléchargement'], ['verify', 'Vérification'], ['install', 'Installation'], ['restart', 'Redémarrage']];
 function upVerCmp(a, b) { var x = String(a).replace(/^v/i, '').split('.'), y = String(b).replace(/^v/i, '').split('.'); for (var i = 0; i < Math.max(x.length, y.length); i++) { var u = parseInt(x[i], 10) || 0, w = parseInt(y[i], 10) || 0; if (u !== w) return u < w ? -1 : 1; } return 0; }
@@ -37,7 +39,7 @@ function upProg(r) {
 function upRender(err) {
   var b = UP.box; if (!b) return; b.textContent = ''; var r = UP.info, cb = b.parentNode && b.parentNode.querySelector('.mbtns'); if (cb) cb.textContent = '';
   var cur = h('div', 'up-cur', 'Version installée : v' + APP_VERSION); b.appendChild(cur);
-  var rp = h('input', 'in'); rp.placeholder = 'utilisateur/dépôt (ex. Lahbib-colab/MindFlowStudio)'; rp.value = lib.prefs.upRepo || ''; rp.spellcheck = false; rp.style.height = '32px'; rp.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') go(); });
+  var rp = h('input', 'in'); rp.placeholder = 'utilisateur/dépôt (ex. Lahbib-colab/MindFlowStudio)'; rp.value = upRepo(); rp.addEventListener('input', function () { lib.prefs.upRepo = rp.value.trim(); persistSoon(); }); rp.spellcheck = false; rp.style.height = '32px'; rp.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') go(); });
   b.appendChild(h('label', 'ghl', 'Dépôt GitHub des releases (fichier .dmg)')); b.appendChild(rp);
   var ck = h('label', 'ghck'), c = h('input'); c.type = 'checkbox'; c.checked = lib.prefs.upAuto !== false; c.addEventListener('change', function () { lib.prefs.upAuto = c.checked; persistSoon(); }); ck.appendChild(c); ck.appendChild(document.createTextNode(' Vérifier automatiquement au démarrage')); b.appendChild(ck);
   var st = h('div', 'ghst' + (err || (r && !r.ok) ? ' err' : ''), err || (r && !r.ok ? r.err : '')); b.appendChild(st);
@@ -70,9 +72,9 @@ function upRender(err) {
 }
 function upModal() {
   var w = h('div', 'ghw'); UP.box = w; UP.info = UP.info && UP.info.ok ? UP.info : null; var m = modal('Mise à jour de MindFlow Studio', w, []); m.classList.add('ghm'); m.classList.add('upm'); upRender();
-  if (!UP.info && lib.prefs.upRepo) upCheck(lib.prefs.upRepo, false);
+  if (!UP.info) upCheck(upRepo(), false);
 }
 function upAutoCheck() {
-  if (!NATIVE || !lib.prefs.upRepo || lib.prefs.upAuto === false) return;
-  if (Date.now() - (lib.prefs.upLast || 0) < 12 * 3600 * 1000) return; upCheck(lib.prefs.upRepo, true);
+  if (!NATIVE || lib.prefs.upAuto === false) return;
+  if (Date.now() - (lib.prefs.upLast || 0) < 12 * 3600 * 1000) return; upCheck(upRepo(), true);
 }
